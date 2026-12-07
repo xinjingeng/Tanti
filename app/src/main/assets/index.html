@@ -3839,7 +3839,145 @@
   const US_ADR  = ['usBABA','usPDD','usJD','usBIDU','usNIO','usLI','usXPEV','usKWEB'];
   let usQuotesCache = {};
   let activeUsKSym = 'us.IXIC';
-  let activeUsPeriod = 'day';
+  let activeUsPeriod = 'trend';
+
+  async function drawUsTrend(canvasId, kSym, silent) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 2;
+    const cssW = Math.max(280, Math.round(canvas.getBoundingClientRect().width || 340));
+    const cssH = 210;
+    if (!silent) {
+      canvas.width = cssW * dpr;
+      canvas.height = cssH * dpr;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!silent) {
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssW, cssH);
+      ctx.fillStyle = '#8C95A6'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('正在加载美股分时...', cssW / 2, cssH / 2);
+    } else {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    try {
+      const url = `https://web.ifzq.gtimg.cn/appstock/app/UsMinute/query?code=${encodeURIComponent(kSym)}`;
+      const res = await nativeFetchJson(url);
+      const node = res && res.data && res.data[kSym];
+      const raw = node && node.data && node.data.data;
+      const qt = node && node.qt && node.qt[kSym];
+      let preClose = (qt && qt[4]) ? Number(qt[4]) : 0;
+
+      const pts = [];
+      let runSum = 0;
+      if (Array.isArray(raw)) {
+        for (let i = 0; i < raw.length; i++) {
+          const p = String(raw[i]).trim().split(/\s+/);
+          const price = Number(p[1]);
+          if (!price || isNaN(price)) continue;
+          runSum += price;
+          pts.push({ time: p[0], price, avg: runSum / (pts.length + 1) });
+        }
+      }
+
+      if (!pts.length) {
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssW, cssH);
+        ctx.fillStyle = '#8C95A6'; ctx.textAlign = 'center';
+        ctx.fillText('暂无美股分时数据', cssW / 2, cssH / 2);
+        return;
+      }
+      if (!preClose) preClose = pts[0].price;
+
+      let maxDiff = 0.01;
+      for (const pt of pts) maxDiff = Math.max(maxDiff, Math.abs(pt.price - preClose));
+      maxDiff *= 1.12;
+      const minP = preClose - maxDiff;
+      const maxP = preClose + maxDiff;
+
+      const padL = 8, padR = 8, padT = 18, padB = 22;
+      const w = cssW - padL - padR, h = cssH - padT - padB;
+      const totalSlots = Math.max(390, pts.length - 1);
+      const toX = i => padL + (i / totalSlots) * w;
+      const toY = p => padT + (1 - (p - minP) / (maxP - minP)) * h;
+
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssW, cssH);
+      ctx.strokeStyle = '#F0F2F7'; ctx.lineWidth = 1;
+      [0, 0.25, 0.5, 0.75, 1].forEach(r => {
+        const gy = padT + r * h;
+        ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + w, gy); ctx.stroke();
+      });
+
+      const midY = toY(preClose);
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = '#C2C9D6';
+      ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(padL + w, midY); ctx.stroke();
+      ctx.restore();
+
+      const lastP = pts[pts.length - 1].price;
+      const lineColor = lastP >= preClose ? '#E53935' : '#16A34A';
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + h);
+      grad.addColorStop(0, lastP >= preClose ? 'rgba(229,57,53,0.18)' : 'rgba(22,163,74,0.18)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+
+      ctx.beginPath();
+      pts.forEach((pt, i) => {
+        const x = toX(i), y = toY(pt.price);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(toX(pts.length - 1), padT + h);
+      ctx.lineTo(toX(0), padT + h);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.beginPath();
+      pts.forEach((pt, i) => {
+        const x = toX(i), y = toY(pt.price);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      pts.forEach((pt, i) => {
+        const x = toX(i), y = toY(pt.avg);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#F59E0B';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#E53935'; ctx.fillText(maxP.toFixed(2), padL + 2, padT + 10);
+      ctx.fillStyle = '#8C95A6'; ctx.fillText(preClose.toFixed(2), padL + 2, midY - 3);
+      ctx.fillStyle = '#16A34A'; ctx.fillText(minP.toFixed(2), padL + 2, padT + h - 3);
+
+      const maxPct = ((maxP - preClose) / preClose * 100).toFixed(2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#E53935'; ctx.fillText('+' + maxPct + '%', padL + w - 2, padT + 10);
+      ctx.fillStyle = '#16A34A'; ctx.fillText('-' + maxPct + '%', padL + w - 2, padT + h - 3);
+
+      ctx.fillStyle = '#8C95A6';
+      ctx.textAlign = 'left'; ctx.fillText('09:30 ET', padL, cssH - 5);
+      ctx.textAlign = 'center'; ctx.fillText('12:45', padL + w / 2, cssH - 5);
+      ctx.textAlign = 'right'; ctx.fillText('16:00 ET', padL + w, cssH - 5);
+    } catch (e) {
+      if (!silent) {
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssW, cssH);
+        ctx.fillStyle = '#8C95A6'; ctx.textAlign = 'center';
+        ctx.fillText('美股分时加载失败', cssW / 2, cssH / 2);
+      }
+    }
+  }
+
+  function drawUsChart(canvasId, kSym, period, silent) {
+    if (period === 'trend') return drawUsTrend(canvasId, kSym, silent);
+    return drawUsKline(canvasId, kSym, period);
+  }
 
   async function drawUsKline(canvasId, kSym, period) {
     const canvas = document.getElementById(canvasId);
@@ -3923,16 +4061,17 @@
 
   window.openUsMarketPage = function() {
     activeUsKSym = 'us.IXIC';
-    activeUsPeriod = 'day';
+    activeUsPeriod = 'trend';
     pushSubpage('🇺🇸 美股走势', '道指 / 纳指 / 标普 · 科技巨头 & 热门中概', `
       <div class="us-idx-grid" id="usIdxGrid">
         <div class="status-box" style="grid-column:span 3;padding:18px"><div class="spinner"></div><div>加载美股三大指数...</div></div>
       </div>
       <div class="chart-card">
         <div class="chart-head">
-          <div style="font-size:13px;font-weight:700;color:#1A1F2B" id="usChartLabel">纳斯达克 · 日K</div>
+          <div style="font-size:13px;font-weight:700;color:#1A1F2B" id="usChartLabel">纳斯达克 · 分时</div>
           <div class="chart-tabs">
-            <div class="chart-tab active" id="usChart_day" onclick="switchUsChartPeriod('day')">日K</div>
+            <div class="chart-tab active" id="usChart_trend" onclick="switchUsChartPeriod('trend')">分时</div>
+            <div class="chart-tab" id="usChart_day" onclick="switchUsChartPeriod('day')">日K</div>
             <div class="chart-tab" id="usChart_week" onclick="switchUsChartPeriod('week')">周K</div>
           </div>
         </div>
@@ -3944,7 +4083,8 @@
       </div>
       <div class="list-card" id="usListBox"><div class="status-box"><div class="spinner"></div><div>加载美股行情...</div></div></div>
     `, async () => {
-      drawUsKline('usIdxChart', activeUsKSym, activeUsPeriod);
+      liveCtxStack.push({ type: 'usMarket' });
+      drawUsChart('usIdxChart', activeUsKSym, activeUsPeriod, false);
       try {
         const allSyms = US_INDICES.map(x => x.qSym).concat(US_TECH, US_ADR).join(',');
         const txt = await nativeFetchText(`https://qt.gtimg.cn/q=${allSyms}`);
@@ -3980,18 +4120,21 @@
       el.classList.toggle('selected', el.getAttribute('data-ksym') === kSym);
     });
     const lbl = document.getElementById('usChartLabel');
-    if (lbl) lbl.textContent = `${name} · ${activeUsPeriod === 'day' ? '日K' : '周K'}`;
-    drawUsKline('usIdxChart', activeUsKSym, activeUsPeriod);
+    const pName = activeUsPeriod === 'trend' ? '分时' : (activeUsPeriod === 'day' ? '日K' : '周K');
+    if (lbl) lbl.textContent = `${name} · ${pName}`;
+    drawUsChart('usIdxChart', activeUsKSym, activeUsPeriod, false);
   };
 
   window.switchUsChartPeriod = function(period) {
     haptic();
     activeUsPeriod = period;
+    document.getElementById('usChart_trend').classList.toggle('active', period === 'trend');
     document.getElementById('usChart_day').classList.toggle('active', period === 'day');
     document.getElementById('usChart_week').classList.toggle('active', period === 'week');
     const lbl = document.getElementById('usChartLabel');
-    if (lbl) lbl.textContent = lbl.textContent.split(' · ')[0] + ' · ' + (period === 'day' ? '日K' : '周K');
-    drawUsKline('usIdxChart', activeUsKSym, activeUsPeriod);
+    const pName = period === 'trend' ? '分时' : (period === 'day' ? '日K' : '周K');
+    if (lbl) lbl.textContent = lbl.textContent.split(' · ')[0] + ' · ' + pName;
+    drawUsChart('usIdxChart', activeUsKSym, activeUsPeriod, false);
   };
 
   window.renderUsStockList = function(group) {
@@ -4035,9 +4178,10 @@
       <div id="${contentId}"><div class="status-box"><div class="spinner"></div><div>加载美股实时行情...</div></div></div>
       <div class="chart-card">
         <div class="chart-head">
-          <div style="font-size:13px;font-weight:700;color:#1A1F2B">美股K线</div>
+          <div style="font-size:13px;font-weight:700;color:#1A1F2B">美股走势图</div>
           <div class="chart-tabs">
-            <div class="chart-tab active" id="${chartId}_day" onclick="switchUsStockChart('${chartId}','day')">日K</div>
+            <div class="chart-tab active" id="${chartId}_trend" onclick="switchUsStockChart('${chartId}','trend')">分时</div>
+            <div class="chart-tab" id="${chartId}_day" onclick="switchUsStockChart('${chartId}','day')">日K</div>
             <div class="chart-tab" id="${chartId}_week" onclick="switchUsStockChart('${chartId}','week')">周K</div>
           </div>
         </div>
@@ -4055,7 +4199,8 @@
         }
         const kSym = 'us' + q.code;
         window.__activeUsStockKSym = kSym;
-        drawUsKline(chartId, kSym, 'day');
+        liveCtxStack.push({ type: 'usStock', chartId, kSym, period: 'trend' });
+        drawUsChart(chartId, kSym, 'trend', false);
         loadUsForecast(fcId, kSym);
 
         const cls = q.pct > 0 ? 'up' : (q.pct < 0 ? 'down' : 'flat');
@@ -4091,9 +4236,12 @@
 
   window.switchUsStockChart = function(chartId, period) {
     haptic();
+    document.getElementById(chartId + '_trend').classList.toggle('active', period === 'trend');
     document.getElementById(chartId + '_day').classList.toggle('active', period === 'day');
     document.getElementById(chartId + '_week').classList.toggle('active', period === 'week');
-    if (window.__activeUsStockKSym) drawUsKline(chartId, window.__activeUsStockKSym, period);
+    const top = liveCtxStack[liveCtxStack.length - 1];
+    if (top && top.chartId === chartId) top.period = period;
+    if (window.__activeUsStockKSym) drawUsChart(chartId, window.__activeUsStockKSym, period, false);
   };
 
   async function loadUsForecast(containerId, kSym) {
@@ -5633,6 +5781,14 @@
           await refreshIndicesInPlace();
           if (activeIdxMode === 'trend' && liveTickCount % 2 === 0) {
             drawChart('idxChart', activeIdxSecid, 'trend', true);
+          }
+        } else if (ctx && ctx.type === 'usMarket') {
+          if (activeUsPeriod === 'trend' && liveTickCount % 2 === 0) {
+            drawUsChart('usIdxChart', activeUsKSym, 'trend', true);
+          }
+        } else if (ctx && ctx.type === 'usStock') {
+          if (ctx.period === 'trend' && liveTickCount % 2 === 0) {
+            drawUsChart(ctx.chartId, ctx.kSym, 'trend', true);
           }
         }
       }
