@@ -2481,13 +2481,13 @@
   });
 
   const HOT_SEARCHES = [
-    { label: '贵州茅台', q: '600519' },
-    { label: '宁德时代', q: '300750' },
-    { label: '东方财富', q: '300059' },
-    { label: '顺丰控股', q: '002352' },
-    { label: '英伟达',   q: 'NVDA' },
-    { label: '特斯拉',   q: 'TSLA' },
-    { label: '阿里巴巴', q: 'BABA' }
+    { label: '贵州茅台', code: '600519', secid: '1.600519', isUs: false },
+    { label: '宁德时代', code: '300750', secid: '0.300750', isUs: false },
+    { label: '东方财富', code: '300059', secid: '0.300059', isUs: false },
+    { label: '顺丰控股', code: '002352', secid: '0.002352', isUs: false },
+    { label: '英伟达',   code: 'NVDA',   secid: 'usNVDA',   isUs: true },
+    { label: '特斯拉',   code: 'TSLA',   secid: 'usTSLA',   isUs: true },
+    { label: '阿里巴巴', code: 'BABA',   secid: 'usBABA',   isUs: true }
   ];
 
   function renderHotSearchSuggestions() {
@@ -2503,19 +2503,24 @@
       : '';
     dd.innerHTML = histHtml + `
       <div class="hot-search-wrap">
-        <div style="font-size:11px;color:#848D9E">热门直达（A股 + 美股）</div>
-        <div class="hot-search-chips">${HOT_SEARCHES.map(h => `<span class="hot-chip" onclick="quickPickSearch('${escapeAttr(h.q)}')">🔥 ${h.label}</span>`).join('')}</div>
+        <div style="font-size:11px;color:#848D9E">热门直达（点击直接看行情与K线）</div>
+        <div class="hot-search-chips">${HOT_SEARCHES.map(h => {
+          const fn = h.isUs
+            ? `openUsStockPage('${h.secid}','${h.label}')`
+            : `openStockPage('${h.secid}','${h.code}','${h.label}')`;
+          return `<span class="hot-chip" onclick="recordSearchHist('${h.label}');${fn}">🔥 ${h.label}</span>`;
+        }).join('')}</div>
       </div>`;
     dd.classList.add('open');
   }
 
-  function recordSearchHist(label) {
+  window.recordSearchHist = function(label) {
     try {
       let hist = JSON.parse(localStorage.getItem('tanti_search_hist') || '[]');
       hist = [label].concat(hist.filter(x => x !== label)).slice(0, 6);
       localStorage.setItem('tanti_search_hist', JSON.stringify(hist));
     } catch (e) {}
-  }
+  };
 
   window.clearSearchHist = function(e) {
     if (e) e.stopPropagation();
