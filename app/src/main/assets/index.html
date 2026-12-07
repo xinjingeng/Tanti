@@ -16,6 +16,7 @@
     --green: #16A34A;
     --orange: #F58A1F;
     --gold: #E59B1A;
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
     --safe-top: 0px;
     --safe-bottom: 0px;
   }
@@ -35,6 +36,171 @@
     font-size: 14px;
     line-height: 1.35;
     overflow-x: hidden;
+    scroll-behavior: smooth;
+  }
+
+  /* Hero Prominent Search Bar */
+  .hero-search {
+    position: relative;
+    z-index: 40;
+    margin-bottom: 10px;
+  }
+
+  .hero-search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #FFFFFF;
+    border: 1.5px solid #FFD6D2;
+    border-radius: 14px;
+    padding: 5px 6px 5px 12px;
+    box-shadow: 0 4px 16px rgba(229, 57, 53, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.22s var(--spring), box-shadow 0.22s var(--spring), transform 0.18s var(--spring);
+  }
+
+  .hero-search-box:focus-within {
+    border-color: #E53935;
+    box-shadow: 0 6px 22px rgba(229, 57, 53, 0.16), 0 0 0 3px rgba(229, 57, 53, 0.08);
+    transform: translateY(-1px);
+  }
+
+  .hero-search-icon {
+    font-size: 15px;
+    flex-shrink: 0;
+    opacity: 0.85;
+  }
+
+  .hero-search-input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    border: none;
+    background: transparent;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    outline: none;
+    user-select: text;
+  }
+
+  .hero-search-input::placeholder {
+    color: #939CAD;
+    font-weight: 400;
+  }
+
+  .hero-search-clear {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #E5E8F0;
+    color: #556075;
+    border: none;
+    font-size: 13px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .hero-search-btn {
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, #FF6457 0%, #E53935 100%);
+    color: #FFFFFF;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(229, 57, 53, 0.28);
+    transition: transform 0.15s var(--spring), opacity 0.15s ease;
+  }
+
+  .hero-search-btn:active {
+    transform: scale(0.94);
+    opacity: 0.9;
+  }
+
+  .hot-search-wrap {
+    padding: 9px 11px 11px;
+  }
+
+  .hot-search-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .hot-chip {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #F4F6FA;
+    color: #363E4F;
+    cursor: pointer;
+    transition: transform 0.14s var(--spring), background 0.14s ease;
+  }
+
+  .hot-chip:active {
+    transform: scale(0.93);
+    background: #FFE4E6;
+    color: #D93838;
+  }
+
+  /* Web Toast Pill */
+  .web-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--safe-bottom) + 28px);
+    transform: translate(-50%, 16px) scale(0.95);
+    background: rgba(20, 24, 33, 0.88);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #FFFFFF;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 9px 16px;
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 300;
+    transition: opacity 0.22s var(--spring), transform 0.22s var(--spring);
+    white-space: nowrap;
+  }
+
+  .web-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+
+  /* Shimmer Skeleton & Stagger Entrance */
+  @keyframes fadeUpIn {
+    from { opacity: 0; transform: translate3d(0, 10px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  .anim-in {
+    animation: fadeUpIn 0.34s var(--spring) both;
+  }
+
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+
+  .skel-line {
+    height: 14px;
+    border-radius: 7px;
+    background: linear-gradient(90deg, #EEF1F6 25%, #F8F9FC 50%, #EEF1F6 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s ease-in-out infinite;
+    margin-bottom: 10px;
   }
 
   .app {
@@ -76,6 +242,7 @@
   body.has-custom-bg .status-box,
   body.has-custom-bg .tool-btn:not(.active):not(.primary),
   body.has-custom-bg .search-input,
+  body.has-custom-bg .hero-search-box,
   body.has-custom-bg .tier-toggle-btn {
     background: rgba(255, 255, 255, var(--card-alpha, 0.86));
     backdrop-filter: blur(8px);
@@ -427,19 +594,24 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 38px;
+    top: 48px;
     background: #FFFFFF;
     border: 1px solid #E3E7F0;
-    border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
-    max-height: 340px;
+    border-radius: 14px;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+    max-height: 360px;
     overflow-y: auto;
-    display: none;
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.2s var(--spring), transform 0.24s var(--spring);
     z-index: 60;
   }
 
   .search-dropdown.open {
-    display: block;
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    pointer-events: auto;
   }
 
   .sd-head {
@@ -735,24 +907,32 @@
     display: none;
   }
 
-  /* ===== Full-Screen Sub-Page Overlay ===== */
+  /* ===== Full-Screen Sub-Page Overlay (Silky GPU Slide) ===== */
   .subpage {
     position: fixed;
     inset: 0;
     background: var(--bg);
     z-index: 90;
-    display: none;
+    display: flex;
     flex-direction: column;
-    animation: fadeSlideIn 0.16s ease-out;
+    transform: translate3d(100%, 0, 0);
+    opacity: 0.4;
+    pointer-events: none;
+    visibility: hidden;
+    will-change: transform, opacity;
+    transition: transform 0.28s var(--spring), opacity 0.24s ease, visibility 0s linear 0.28s;
   }
 
   .subpage.open {
-    display: flex;
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+    transition: transform 0.3s var(--spring), opacity 0.24s ease, visibility 0s linear 0s;
   }
 
-  @keyframes fadeSlideIn {
-    from { transform: translateX(24px); opacity: 0.7; }
-    to { transform: translateX(0); opacity: 1; }
+  .subpage.dragging {
+    transition: none !important;
   }
 
   .sp-nav {
@@ -1272,7 +1452,16 @@
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
   }
 
-  .quick-pill:active { transform: scale(0.98); }
+  .quick-pill:active { transform: scale(0.96); }
+  .market-card, .stock-card, .sector-chip, .quick-pill, .rec-card, .tool-btn, .date-opt, .idx-card, .us-idx-card {
+    transition: transform 0.16s var(--spring), box-shadow 0.16s var(--spring), border-color 0.16s ease, background-color 0.16s ease;
+  }
+  .list-row, .sd-item {
+    transition: background-color 0.14s ease, transform 0.14s var(--spring);
+  }
+  .list-row:active, .sd-item:active {
+    transform: scale(0.985);
+  }
 
   .quick-pill.rec {
     background: linear-gradient(135deg, #FFF5F5 0%, #FFF0EE 100%);
@@ -1645,26 +1834,44 @@
     line-height: 1.4;
   }
 
-  /* Date Picker Bottom Sheet */
+  /* Date Picker & Settings Bottom Sheet (Spring Physics) */
   .modal-mask {
     position: fixed;
     inset: 0;
     background: rgba(15, 23, 42, 0.45);
-    display: none;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    display: flex;
     align-items: flex-end;
     justify-content: center;
     z-index: 120;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.24s ease, visibility 0s linear 0.24s;
   }
 
-  .modal-mask.open { display: flex; }
+  .modal-mask.open {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+    transition: opacity 0.24s ease, visibility 0s linear 0s;
+  }
 
   .sheet {
     width: 100%;
     max-width: 560px;
     background: #FFFFFF;
-    border-radius: 18px 18px 0 0;
+    border-radius: 20px 20px 0 0;
     padding: 12px 16px calc(var(--safe-bottom) + 18px);
-    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.16);
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
+    transform: translate3d(0, 100%, 0);
+    transition: transform 0.32s var(--spring);
+    will-change: transform;
+  }
+
+  .modal-mask.open .sheet {
+    transform: translate3d(0, 0, 0);
   }
 
   .sheet-handle {
@@ -1736,6 +1943,17 @@
       <div class="date-main" id="dateMain">----.--.--</div>
       <div class="date-sub" id="dateSub">点击切换日期</div>
     </div>
+  </div>
+
+  <!-- Prominent Hero Global Stock Search -->
+  <div class="hero-search">
+    <div class="hero-search-box">
+      <span class="hero-search-icon">🔍</span>
+      <input class="hero-search-input" id="searchInput" type="text" placeholder="搜全A股 / 美股名称、代码或拼音（看K线 & 买卖点）" oninput="onSearchInput()" onfocus="onSearchFocus()" onkeydown="if(event.key==='Enter')triggerHeroSearch()" />
+      <button class="hero-search-clear" id="searchClear" onclick="clearSearch()">×</button>
+      <button class="hero-search-btn" onclick="triggerHeroSearch()">搜索</button>
+    </div>
+    <div class="search-dropdown" id="searchDropdown"></div>
   </div>
 
   <!-- Market Indices (Clickable!) -->
@@ -1825,17 +2043,15 @@
     </div>
   </div>
 
-  <!-- Global Stock Search + Action Toolbar -->
-  <div class="toolbar">
-    <div class="search-wrap">
-      <input class="search-input" id="searchInput" type="text" placeholder="搜索全A股名称 / 代码 / 拼音" oninput="onSearchInput()" onfocus="onSearchFocus()" />
-      <button class="search-clear" id="searchClear" onclick="clearSearch()">×</button>
-      <div class="search-dropdown" id="searchDropdown"></div>
+  <!-- Compact Action Toolbar -->
+  <div class="toolbar" style="justify-content:space-between">
+    <span style="font-size:11.5px;font-weight:700;color:#6E7787;padding-left:2px">板块筛选 & 视图工具</span>
+    <div style="display:flex;gap:6px">
+      <button class="tool-btn" id="layoutBtn" onclick="toggleLayout()">5列</button>
+      <button class="tool-btn" onclick="openBgSheet()">🎨 背景</button>
+      <button class="tool-btn" id="refreshBtn" onclick="loadData(state.queryDate, true)">刷新</button>
+      <button class="tool-btn primary" id="exportBtn" onclick="exportPoster()">存长图</button>
     </div>
-    <button class="tool-btn" id="layoutBtn" onclick="toggleLayout()">5列</button>
-    <button class="tool-btn" onclick="openBgSheet()">背景</button>
-    <button class="tool-btn" id="refreshBtn" onclick="loadData(state.queryDate, true)">刷新</button>
-    <button class="tool-btn primary" id="exportBtn" onclick="exportPoster()">存长图</button>
   </div>
 
   <div class="banner-note" id="bannerNote"></div>
@@ -1855,6 +2071,8 @@
     ⚠ 本内容为个人每日复盘，仅供参考研究，不构成任何投资建议，据此操作风险自担
   </div>
 </div>
+
+<div class="web-toast" id="webToast"></div>
 
 <!-- Sub-Page Stack Container (supports nested pages, e.g., Breadth -> Stock Detail) -->
 <div class="subpage" id="subpage1">
@@ -2071,8 +2289,18 @@
     if (window.AndroidBridge && window.AndroidBridge.haptic) window.AndroidBridge.haptic();
   }
 
+  let webToastTimer = null;
   function toast(msg) {
-    if (window.AndroidBridge && window.AndroidBridge.showToast) window.AndroidBridge.showToast(msg);
+    if (window.AndroidBridge && window.AndroidBridge.showToast) {
+      window.AndroidBridge.showToast(msg);
+      return;
+    }
+    const el = document.getElementById('webToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(webToastTimer);
+    webToastTimer = setTimeout(() => el.classList.remove('show'), 2200);
   }
 
   // ===== App State =====
@@ -2211,15 +2439,87 @@
   }
 
   document.addEventListener('click', (e) => {
-    const wrap = document.querySelector('.search-wrap');
+    const wrap = document.querySelector('.hero-search');
     if (wrap && !wrap.contains(e.target)) {
       closeSearchDropdown();
     }
   });
 
+  const HOT_SEARCHES = [
+    { label: '贵州茅台', q: '600519' },
+    { label: '宁德时代', q: '300750' },
+    { label: '东方财富', q: '300059' },
+    { label: '顺丰控股', q: '002352' },
+    { label: '英伟达',   q: 'NVDA' },
+    { label: '特斯拉',   q: 'TSLA' },
+    { label: '阿里巴巴', q: 'BABA' }
+  ];
+
+  function renderHotSearchSuggestions() {
+    const dd = document.getElementById('searchDropdown');
+    if (!dd) return;
+    let hist = [];
+    try { hist = JSON.parse(localStorage.getItem('tanti_search_hist') || '[]'); } catch (e) {}
+    const histHtml = hist.length
+      ? `<div class="hot-search-wrap" style="border-bottom:1px solid #F2F4F8">
+          <div style="font-size:11px;color:#848D9E;display:flex;justify-content:space-between"><span>最近搜索</span><span style="color:#E53935;cursor:pointer" onclick="clearSearchHist(event)">清空</span></div>
+          <div class="hot-search-chips">${hist.map(h => `<span class="hot-chip" onclick="quickPickSearch('${escapeAttr(h)}')">${escapeHtml(h)}</span>`).join('')}</div>
+        </div>`
+      : '';
+    dd.innerHTML = histHtml + `
+      <div class="hot-search-wrap">
+        <div style="font-size:11px;color:#848D9E">热门直达（A股 + 美股）</div>
+        <div class="hot-search-chips">${HOT_SEARCHES.map(h => `<span class="hot-chip" onclick="quickPickSearch('${escapeAttr(h.q)}')">🔥 ${h.label}</span>`).join('')}</div>
+      </div>`;
+    dd.classList.add('open');
+  }
+
+  function recordSearchHist(label) {
+    try {
+      let hist = JSON.parse(localStorage.getItem('tanti_search_hist') || '[]');
+      hist = [label].concat(hist.filter(x => x !== label)).slice(0, 6);
+      localStorage.setItem('tanti_search_hist', JSON.stringify(hist));
+    } catch (e) {}
+  }
+
+  window.clearSearchHist = function(e) {
+    if (e) e.stopPropagation();
+    try { localStorage.removeItem('tanti_search_hist'); } catch (err) {}
+    renderHotSearchSuggestions();
+  };
+
+  window.quickPickSearch = function(q) {
+    haptic();
+    const input = document.getElementById('searchInput');
+    if (input) {
+      input.value = q;
+      onSearchInput();
+    }
+  };
+
+  window.triggerHeroSearch = function() {
+    haptic();
+    const input = document.getElementById('searchInput');
+    const q = input ? input.value.trim() : '';
+    if (!q) {
+      if (input) input.focus();
+      renderHotSearchSuggestions();
+      return;
+    }
+    const firstItem = document.querySelector('#searchDropdown .sd-item');
+    if (firstItem) {
+      recordSearchHist(q);
+      firstItem.click();
+    } else {
+      runGlobalSearch(q, ++lastSearchSeq);
+    }
+  };
+
   window.onSearchFocus = function() {
     if (state.searchText.trim()) {
       document.getElementById('searchDropdown').classList.add('open');
+    } else {
+      renderHotSearchSuggestions();
     }
   };
 
@@ -2232,17 +2532,18 @@
 
     const q = state.searchText.trim();
     if (!q) {
-      closeSearchDropdown();
+      renderHotSearchSuggestions();
       return;
     }
 
     const dd = document.getElementById('searchDropdown');
     dd.classList.add('open');
-    dd.innerHTML = `<div class="sd-head"><span>全市场股票搜索</span><span>搜索中...</span></div>`;
+    dd.innerHTML = `<div class="sd-head"><span>全市场股票搜索</span><span>搜索中...</span></div>
+      <div style="padding:12px"><div class="skel-line" style="width:70%"></div><div class="skel-line" style="width:50%;margin-bottom:0"></div></div>`;
 
     clearTimeout(searchTimer);
     const seq = ++lastSearchSeq;
-    searchTimer = setTimeout(() => runGlobalSearch(q, seq), 220);
+    searchTimer = setTimeout(() => runGlobalSearch(q, seq), 180);
   };
 
   async function runGlobalSearch(q, seq) {
@@ -2273,8 +2574,8 @@
         const ztItem = !isUs ? ztMap.get(code) : null;
         const ztBadge = ztItem ? `<span class="mkt-tag zt">涨停·${ztItem.lbc >= 2 ? ztItem.lbc + '板' : '首板'}</span>` : '';
         const clickHandler = isUs
-          ? `openUsStockPage('us${escapeAttr(code)}','${escapeAttr(name)}')`
-          : `openStockPage('${escapeAttr(secid)}','${escapeAttr(code)}','${escapeAttr(name)}')`;
+          ? `recordSearchHist('${escapeAttr(name)}');openUsStockPage('us${escapeAttr(code)}','${escapeAttr(name)}')`
+          : `recordSearchHist('${escapeAttr(name)}');openStockPage('${escapeAttr(secid)}','${escapeAttr(code)}','${escapeAttr(name)}')`;
         html += `<div class="sd-item" onclick="${clickHandler}">
           <div class="sd-left">
             <span class="sd-name">${escapeHtml(name)}</span>
@@ -6166,6 +6467,51 @@
       return false;
     }
   }
+
+  // ===== Edge Swipe-Right to Go Back Gesture for Subpages =====
+  ['subpage1', 'subpage2'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    let startX = 0, startY = 0, tracking = false, dx = 0;
+    el.addEventListener('touchstart', (e) => {
+      if (!el.classList.contains('open') || !e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (t.clientX <= 34) {
+        startX = t.clientX;
+        startY = t.clientY;
+        dx = 0;
+        tracking = true;
+      }
+    }, { passive: true });
+
+    el.addEventListener('touchmove', (e) => {
+      if (!tracking || !e.touches || !e.touches.length) return;
+      const t = e.touches[0];
+      const curDx = t.clientX - startX;
+      const curDy = Math.abs(t.clientY - startY);
+      if (dx === 0 && curDy > curDx) { tracking = false; return; }
+      if (curDx > 0) {
+        dx = curDx;
+        el.classList.add('dragging');
+        el.style.transform = `translate3d(${dx}px, 0, 0)`;
+        el.style.opacity = String(Math.max(0.45, 1 - dx / (window.innerWidth * 1.4)));
+      }
+    }, { passive: true });
+
+    const finishSwipe = () => {
+      if (!tracking) return;
+      tracking = false;
+      el.classList.remove('dragging');
+      el.style.transform = '';
+      el.style.opacity = '';
+      if (dx > Math.min(95, window.innerWidth * 0.28)) {
+        popSubpage();
+      }
+      dx = 0;
+    };
+    el.addEventListener('touchend', finishSwipe, { passive: true });
+    el.addEventListener('touchcancel', finishSwipe, { passive: true });
+  });
 
   window.loadData = loadData;
   window.state = state;
