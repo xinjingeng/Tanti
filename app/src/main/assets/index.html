@@ -2164,56 +2164,91 @@
     if (btn) { btn.disabled = false; btn.textContent = '存长图'; }
   };
 
+  // Client-side micro-cache + in-flight deduplication for instant stock opening & tab switching
+  const clientCache = new Map();
+  const clientInFlight = new Map();
+
+  function getClientCacheTtl(url) {
+    if (url.includes('fqkline') || url.includes('kline/get') || url.includes('RPT_')) return 60000;
+    if (url.includes('suggest/get')) return 30000;
+    if (url.includes('minute/query') || url.includes('UsMinute/query')) return 2500;
+    if (url.includes('qt.gtimg.cn')) return 1800;
+    return 0;
+  }
+
   function nativeFetchText(url) {
-    // H5 Web Server mode: route through same-origin /api/proxy to bypass CORS & decode GBK cleanly
-    if (!window.AndroidBridge && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
-      const proxyUrl = '/api/proxy?url=' + encodeURIComponent(url) + '&_t=' + Date.now();
-      return fetch(proxyUrl, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-        .then(r => {
-          if (timer) clearTimeout(timer);
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.text();
-        })
-        .catch(e => {
-          if (timer) clearTimeout(timer);
-          throw e;
-        });
+    const ttl = getClientCacheTtl(url);
+    const cacheKey = url.replace(/[?&]_t=\d+/g, '');
+    if (ttl > 0) {
+      const hit = clientCache.get(cacheKey);
+      if (hit && hit.exp > Date.now()) return Promise.resolve(hit.val);
+      if (clientInFlight.has(cacheKey)) return clientInFlight.get(cacheKey);
     }
 
-    // GBK endpoints (Tencent qt.gtimg.cn) go through native bridge for proper GBK decoding
-    const needNativeFirst = url.includes('qt.gtimg.cn');
-    const tryNative = () => {
-      if (window.AndroidBridge && typeof window.AndroidBridge.fetchAsync === 'function') {
-        return new Promise((resolve, reject) => {
-          const id = 'r' + (reqSeq++);
-          pending.set(id, { resolve, reject });
-          window.AndroidBridge.fetchAsync(id, url);
-        });
+    const doFetch = () => {
+      // H5 Web Server mode: route through same-origin /api/proxy to bypass CORS & decode GBK cleanly
+      if (!window.AndroidBridge && (location.protocol === 'http:' || location.protocol === 'https:')) {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+        const proxyUrl = '/api/proxy?url=' + encodeURIComponent(url);
+        return fetch(proxyUrl, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(r => {
+            if (timer) clearTimeout(timer);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.text();
+          })
+          .catch(e => {
+            if (timer) clearTimeout(timer);
+            throw e;
+          });
       }
-      return Promise.reject(new Error('No native bridge'));
-    };
-    const tryWebFetch = () => {
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
-      const bustUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
-      return fetch(bustUrl, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-        .then(r => {
-          if (timer) clearTimeout(timer);
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.text();
-        })
-        .catch(e => {
-          if (timer) clearTimeout(timer);
-          throw e;
-        });
+
+      // GBK endpoints (Tencent qt.gtimg.cn) go through native bridge for proper GBK decoding
+      const needNativeFirst = url.includes('qt.gtimg.cn');
+      const tryNative = () => {
+        if (window.AndroidBridge && typeof window.AndroidBridge.fetchAsync === 'function') {
+          return new Promise((resolve, reject) => {
+            const id = 'r' + (reqSeq++);
+            pending.set(id, { resolve, reject });
+            window.AndroidBridge.fetchAsync(id, url);
+          });
+        }
+        return Promise.reject(new Error('No native bridge'));
+      };
+      const tryWebFetch = () => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+        const bustUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+        return fetch(bustUrl, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(r => {
+            if (timer) clearTimeout(timer);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.text();
+          })
+          .catch(e => {
+            if (timer) clearTimeout(timer);
+            throw e;
+          });
+      };
+
+      if (needNativeFirst) return tryNative().catch(() => tryWebFetch());
+      return tryWebFetch().catch(() => tryNative());
     };
 
-    if (needNativeFirst) {
-      return tryNative().catch(() => tryWebFetch());
-    }
-    return tryWebFetch().catch(() => tryNative());
+    const p = doFetch().then(text => {
+      if (ttl > 0 && text) {
+        clientCache.set(cacheKey, { val: text, exp: Date.now() + ttl });
+        if (clientCache.size > 150) clientCache.delete(clientCache.keys().next().value);
+      }
+      clientInFlight.delete(cacheKey);
+      return text;
+    }).catch(err => {
+      clientInFlight.delete(cacheKey);
+      throw err;
+    });
+
+    if (ttl > 0) clientInFlight.set(cacheKey, p);
+    return p;
   }
 
   function nativeFetchJson(url) {
@@ -3031,10 +3066,29 @@
     const forecastId = 'stockForecast_' + Date.now();
     const lhbSeatId = 'stockLhb_' + Date.now();
 
-    pushSubpage(name || code, code, `
-      <div id="${contentId}">
-        <div class="status-box"><div class="spinner"></div><div>正在加载 ${escapeHtml(name || code)} 实时行情...</div></div>
+    // Instant optimistic hero when stock is already in memory (0ms first paint!)
+    const initialHeroHtml = ztItem ? `
+      <div class="quote-hero">
+        <div class="qh-top">
+          <div>
+            <span class="qh-price up">${ztItem.price.toFixed(2)}</span>
+            <span class="qh-chg up">(+${ztItem.pct.toFixed(2)}%)</span>
+          </div>
+          <span style="font-size:10.5px;color:#848D9E">同步中...</span>
+        </div>
+        <div class="tag-row">
+          <span class="pill">今日涨停 · ${ztItem.lbc >= 2 ? ztItem.lbc + '连板' : '首板'}</span>
+          <span class="pill gray">${escapeHtml(ztItem.industry)}</span>
+        </div>
       </div>
+      <div class="metric-grid">
+        <div class="metric-box"><div class="metric-k">首次封板</div><div class="metric-v">${formatTime(ztItem.fbt) || '--'}</div></div>
+        <div class="metric-box"><div class="metric-k">封板资金</div><div class="metric-v up">${formatMoney(ztItem.fund, false)}</div></div>
+        <div class="metric-box"><div class="metric-k">换手率</div><div class="metric-v">${ztItem.turnover.toFixed(2)}%</div></div>
+      </div>` : `<div class="quote-hero"><div class="skel-line" style="width:55%;height:26px"></div><div class="skel-line" style="width:80%;margin-bottom:0"></div></div>`;
+
+    pushSubpage(name || code, code, `
+      <div id="${contentId}">${initialHeroHtml}</div>
       <div class="chart-card">
         <div class="chart-head">
           <div style="font-size:13px;font-weight:700;color:#1A1F2B">走势图 <span id="${chartId}_tick" style="font-size:10px;color:#059669;font-weight:600;margin-left:4px">● 实时</span></div>
@@ -3046,16 +3100,21 @@
         <canvas class="chart-canvas" id="${chartId}"></canvas>
       </div>
       <div id="${forecastId}">
-        <div class="fc-card"><div style="text-align:center;color:#848D9E;font-size:12px;padding:12px 0">正在测算当日及后三日预期走势与买卖点...</div></div>
+        <div class="fc-card"><div class="skel-line" style="width:65%"></div><div class="skel-line" style="width:90%;margin-bottom:0"></div></div>
       </div>
       <div id="${lhbSeatId}"></div>
-    `, async () => {
-      const ctx = { type: 'stock', secid, code, name, contentId, chartId, chartMode: 'trend', ztItem, lastPrice: null };
+    `, () => {
+      const ctx = { type: 'stock', secid, code, name, contentId, chartId, chartMode: 'trend', ztItem, lastPrice: ztItem ? ztItem.price : null };
       liveCtxStack.push(ctx);
-      drawChart(chartId, secid, 'trend');
-      loadStockForecast(forecastId, secid, code, ztItem);
-      loadStockLhbSeats(lhbSeatId, code);
+      // Priority 1 (0ms): Quote + Intraday chart immediately
       refreshStockQuoteInPlace(ctx);
+      drawChart(chartId, secid, 'trend');
+      // Priority 2 (120ms stagger): Forecast + LHB seats so they don't block primary quote/chart
+      setTimeout(() => {
+        if (!document.getElementById(forecastId)) return;
+        loadStockForecast(forecastId, secid, code, ztItem);
+        loadStockLhbSeats(lhbSeatId, code);
+      }, 120);
     });
   };
 
@@ -3079,18 +3138,12 @@
         }
       } catch (e) {}
 
-      if (!q || ctx.lastPrice === null) {
+      // Only fallback to Eastmoney synchronously if Tencent failed
+      if (!q) {
         try {
           const path = `/api/qt/ulist.np/get?fltt=2&secids=${encodeURIComponent(secid)}&fields=f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,f14,f15,f16,f17,f18,f20,f21,f23,f62,f100`;
           const res = await fetchEastmoneyPush(path);
-          const emq = res && res.data && Array.isArray(res.data.diff) ? res.data.diff[0] : null;
-          if (emq) {
-            if (!q) q = emq;
-            else {
-              if (emq.f62 != null && emq.f62 !== '-') q.f62 = emq.f62;
-              if (emq.f100 && emq.f100 !== '-') q.f100 = emq.f100;
-            }
-          }
+          q = res && res.data && Array.isArray(res.data.diff) ? res.data.diff[0] : null;
         } catch (e) {}
       }
 
