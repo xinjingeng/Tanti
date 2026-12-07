@@ -2497,8 +2497,16 @@
     try { hist = JSON.parse(localStorage.getItem('tanti_search_hist') || '[]'); } catch (e) {}
     const histHtml = hist.length
       ? `<div class="hot-search-wrap" style="border-bottom:1px solid #F2F4F8">
-          <div style="font-size:11px;color:#848D9E;display:flex;justify-content:space-between"><span>最近搜索</span><span style="color:#E53935;cursor:pointer" onclick="clearSearchHist(event)">清空</span></div>
-          <div class="hot-search-chips">${hist.map(h => `<span class="hot-chip" onclick="quickPickSearch('${escapeAttr(h)}')">${escapeHtml(h)}</span>`).join('')}</div>
+          <div style="font-size:11px;color:#848D9E;display:flex;justify-content:space-between"><span>最近搜索（${hist.length}/10）</span><span style="color:#E53935;cursor:pointer" onclick="clearSearchHist(event)">清空</span></div>
+          <div class="hot-search-chips">${hist.map(h => {
+            if (h && typeof h === 'object' && h.secid) {
+              const fn = h.isUs
+                ? `openUsStockPage('${escapeAttr(h.secid)}','${escapeAttr(h.name)}')`
+                : `openStockPage('${escapeAttr(h.secid)}','${escapeAttr(h.code)}','${escapeAttr(h.name)}')`;
+              return `<span class="hot-chip" onclick="recordSearchHist('${escapeAttr(h.name)}','${escapeAttr(h.code)}','${escapeAttr(h.secid)}',${h.isUs ? 'true' : 'false'});${fn}">${escapeHtml(h.name)}</span>`;
+            }
+            return `<span class="hot-chip" onclick="quickPickSearch('${escapeAttr(String(h))}')">${escapeHtml(String(h))}</span>`;
+          }).join('')}</div>
         </div>`
       : '';
     dd.innerHTML = histHtml + `
@@ -2508,16 +2516,23 @@
           const fn = h.isUs
             ? `openUsStockPage('${h.secid}','${h.label}')`
             : `openStockPage('${h.secid}','${h.code}','${h.label}')`;
-          return `<span class="hot-chip" onclick="recordSearchHist('${h.label}');${fn}">🔥 ${h.label}</span>`;
+          return `<span class="hot-chip" onclick="recordSearchHist('${h.label}','${h.code}','${h.secid}',${h.isUs ? 'true' : 'false'});${fn}">🔥 ${h.label}</span>`;
         }).join('')}</div>
       </div>`;
     dd.classList.add('open');
   }
 
-  window.recordSearchHist = function(label) {
+  window.recordSearchHist = function(name, code, secid, isUs) {
     try {
+      if (!name) return;
       let hist = JSON.parse(localStorage.getItem('tanti_search_hist') || '[]');
-      hist = [label].concat(hist.filter(x => x !== label)).slice(0, 6);
+      if (!Array.isArray(hist)) hist = [];
+      const entry = (code && secid) ? { name: String(name), code: String(code), secid: String(secid), isUs: Boolean(isUs) } : String(name);
+      const key = (typeof entry === 'object') ? (entry.code || entry.name) : entry;
+      hist = [entry].concat(hist.filter(x => {
+        const xk = (x && typeof x === 'object') ? (x.code || x.name) : String(x);
+        return xk !== key;
+      })).slice(0, 10);
       localStorage.setItem('tanti_search_hist', JSON.stringify(hist));
     } catch (e) {}
   };
@@ -2548,7 +2563,6 @@
     }
     const firstItem = document.querySelector('#searchDropdown .sd-item');
     if (firstItem) {
-      recordSearchHist(q);
       firstItem.click();
     } else {
       runGlobalSearch(q, ++lastSearchSeq);
@@ -2614,8 +2628,8 @@
         const ztItem = !isUs ? ztMap.get(code) : null;
         const ztBadge = ztItem ? `<span class="mkt-tag zt">涨停·${ztItem.lbc >= 2 ? ztItem.lbc + '板' : '首板'}</span>` : '';
         const clickHandler = isUs
-          ? `recordSearchHist('${escapeAttr(name)}');openUsStockPage('us${escapeAttr(code)}','${escapeAttr(name)}')`
-          : `recordSearchHist('${escapeAttr(name)}');openStockPage('${escapeAttr(secid)}','${escapeAttr(code)}','${escapeAttr(name)}')`;
+          ? `recordSearchHist('${escapeAttr(name)}','${escapeAttr(code)}','us${escapeAttr(code)}',true);openUsStockPage('us${escapeAttr(code)}','${escapeAttr(name)}')`
+          : `recordSearchHist('${escapeAttr(name)}','${escapeAttr(code)}','${escapeAttr(secid)}',false);openStockPage('${escapeAttr(secid)}','${escapeAttr(code)}','${escapeAttr(name)}')`;
         html += `<div class="sd-item" onclick="${clickHandler}">
           <div class="sd-left">
             <span class="sd-name">${escapeHtml(name)}</span>
