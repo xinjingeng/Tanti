@@ -902,6 +902,8 @@
     width: 100%;
     height: 210px;
     display: block;
+    touch-action: none;
+    cursor: crosshair;
   }
 
   /* Breadth Bar */
@@ -2296,6 +2298,152 @@
     renderLadder();
   };
 
+  // ===== Interactive Crosshair (十字光标) for All Charts =====
+  const chartStates = new Map();
+
+  function bindChartCrosshair(canvasId, meta) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    meta.baseImg = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    chartStates.set(canvasId, meta);
+
+    if (canvas.dataset.xhairBound === '1') return;
+    canvas.dataset.xhairBound = '1';
+
+    const drawCrosshairAt = (clientX) => {
+      const st = chartStates.get(canvasId);
+      if (!st || !st.baseImg) return;
+      const rect = canvas.getBoundingClientRect();
+      const xCss = clientX - rect.left;
+      const { dpr, cssW, cssH, padL, padT, w, h, minP, maxP } = st;
+      const c = canvas.getContext('2d');
+      c.putImageData(st.baseImg, 0, 0);
+      c.save();
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const toY = p => padT + (1 - (p - minP) / (maxP - minP)) * h;
+      let cx, cy, timeText, priceVal, hudText, pctText = '', pctColor = '#FFFFFF';
+
+      if (st.kind === 'trend') {
+        const pts = st.pts;
+        if (!pts || !pts.length) { c.restore(); return; }
+        const ratio = Math.max(0, Math.min(1, (xCss - padL) / w));
+        const idx = Math.max(0, Math.min(pts.length - 1, Math.round(ratio * st.totalSlots)));
+        const pt = pts[idx];
+        cx = padL + (idx / st.totalSlots) * w;
+        cy = toY(pt.price);
+        const rawT = String(pt.time || '');
+        timeText = rawT.length === 4 && !rawT.includes(':') ? (rawT.slice(0, 2) + ':' + rawT.slice(2, 4)) : rawT;
+        priceVal = pt.price;
+        const pct = st.preClose > 0 ? ((pt.price - st.preClose) / st.preClose * 100) : 0;
+        const sign = pct > 0 ? '+' : '';
+        pctText = `${sign}${pct.toFixed(2)}%`;
+        pctColor = pct > 0 ? '#FF8A80' : (pct < 0 ? '#69F0AE' : '#E2E8F0');
+        const curSym = st.isUs ? '$' : '';
+        hudText = `${timeText}  价:${curSym}${pt.price.toFixed(2)}  幅:${pctText}  均:${curSym}${(pt.avg || pt.price).toFixed(2)}`;
+      } else {
+        const bars = st.bars;
+        if (!bars || !bars.length) { c.restore(); return; }
+        const step = w / bars.length;
+        const idx = Math.max(0, Math.min(bars.length - 1, Math.floor((xCss - padL) / step)));
+        const b = bars[idx];
+        cx = padL + idx * step + step / 2;
+        cy = toY(b.c);
+        timeText = String(b.date || '').slice(5);
+        priceVal = b.c;
+        const curSym = st.isUs ? '$' : '';
+        hudText = `${b.date}  开:${curSym}${b.o.toFixed(2)} 高:${curSym}${b.h.toFixed(2)} 低:${curSym}${b.l.toFixed(2)} 收:${curSym}${b.c.toFixed(2)}`;
+      }
+
+      // Vertical & Horizontal dashed crosshair lines
+      c.setLineDash([3, 3]);
+      c.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(cx, padT);
+      c.lineTo(cx, padT + h);
+      c.moveTo(padL, cy);
+      c.lineTo(padL + w, cy);
+      c.stroke();
+      c.setLineDash([]);
+
+      // Glowing focus dot
+      c.fillStyle = 'rgba(229, 57, 53, 0.25)';
+      c.beginPath(); c.arc(cx, cy, 7, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#E53935';
+      c.beginPath(); c.arc(cx, cy, 3.2, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#FFFFFF'; c.lineWidth = 1.2; c.stroke();
+
+      // Left Price Pill
+      const pStr = priceVal.toFixed(2);
+      c.font = 'bold 10px sans-serif';
+      const pw = c.measureText(pStr).width + 10;
+      const py = Math.max(padT + 8, Math.min(padT + h - 8, cy));
+      c.fillStyle = '#1E293B';
+      roundRect(c, padL, py - 8, pw, 16, 4); c.fill();
+      c.fillStyle = '#FFFFFF';
+      c.textAlign = 'left';
+      c.fillText(pStr, padL + 5, py + 3.5);
+
+      // Right Pct Pill (for trend)
+      if (pctText) {
+        const rw = c.measureText(pctText).width + 10;
+        c.fillStyle = '#1E293B';
+        roundRect(c, padL + w - rw, py - 8, rw, 16, 4); c.fill();
+        c.fillStyle = pctColor;
+        c.textAlign = 'right';
+        c.fillText(pctText, padL + w - 5, py + 3.5);
+      }
+
+      // Bottom Time Pill
+      const tw = c.measureText(timeText).width + 12;
+      const tx = Math.max(padL, Math.min(padL + w - tw, cx - tw / 2));
+      c.fillStyle = '#1E293B';
+      roundRect(c, tx, cssH - 18, tw, 15, 4); c.fill();
+      c.fillStyle = '#FFFFFF';
+      c.textAlign = 'center';
+      c.fillText(timeText, tx + tw / 2, cssH - 7);
+
+      // Top Floating HUD Readout Bar
+      c.font = '600 10px sans-serif';
+      const hw = Math.min(cssW - 12, c.measureText(hudText).width + 16);
+      const hx = (cssW - hw) / 2;
+      c.fillStyle = 'rgba(20, 24, 33, 0.86)';
+      roundRect(c, hx, 2, hw, 18, 5); c.fill();
+      c.fillStyle = '#FFFFFF';
+      c.textAlign = 'center';
+      c.fillText(hudText, cssW / 2, 14.5);
+
+      c.restore();
+    };
+
+    const clearCrosshair = () => {
+      const st = chartStates.get(canvasId);
+      if (!st || !st.baseImg) return;
+      canvas.getContext('2d').putImageData(st.baseImg, 0, 0);
+    };
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length) {
+        e.preventDefault();
+        drawCrosshairAt(e.touches[0].clientX);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length) {
+        e.preventDefault();
+        drawCrosshairAt(e.touches[0].clientX);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', clearCrosshair);
+    canvas.addEventListener('touchcancel', clearCrosshair);
+    canvas.addEventListener('mousemove', (e) => drawCrosshairAt(e.clientX));
+    canvas.addEventListener('mouseleave', clearCrosshair);
+  }
+
   // ===== Canvas Charts (Intraday & Daily K-Line) =====
   async function drawChart(canvasId, secid, mode, silent) {
     const canvas = document.getElementById(canvasId);
@@ -2454,6 +2602,11 @@
         ctx.textAlign = 'left'; ctx.fillText('09:30', padL, cssH - 5);
         ctx.textAlign = 'center'; ctx.fillText('11:30/13:00', padL + w / 2, cssH - 5);
         ctx.textAlign = 'right'; ctx.fillText('15:00', padL + w, cssH - 5);
+
+        bindChartCrosshair(canvasId, {
+          kind: 'trend', isUs: false, dpr, cssW, cssH, padL, padT, w, h, minP, maxP, preClose,
+          totalSlots: Math.max(240, pts.length - 1), pts
+        });
       } else {
         // Daily K-Line (last 55 trading days) - Tencent primary, Eastmoney fallback
         let bars = [];
@@ -2551,6 +2704,10 @@
         ctx.fillText(bars[bars.length - 1].date.slice(5), padL + w, cssH - 5);
         ctx.fillStyle = '#F59E0B';
         ctx.fillText('MA5', padL + w - 2, padT + 10);
+
+        bindChartCrosshair(canvasId, {
+          kind: 'kline', isUs: false, dpr, cssW, cssH, padL, padT, w, h, minP, maxP, bars
+        });
       }
     } catch (e) {
       ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssW, cssH);
@@ -3965,6 +4122,11 @@
       ctx.textAlign = 'left'; ctx.fillText('09:30 ET', padL, cssH - 5);
       ctx.textAlign = 'center'; ctx.fillText('12:45', padL + w / 2, cssH - 5);
       ctx.textAlign = 'right'; ctx.fillText('16:00 ET', padL + w, cssH - 5);
+
+      bindChartCrosshair(canvasId, {
+        kind: 'trend', isUs: true, dpr, cssW, cssH, padL, padT, w, h, minP, maxP, preClose,
+        totalSlots, pts
+      });
     } catch (e) {
       if (!silent) {
         ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssW, cssH);
@@ -4052,6 +4214,10 @@
       ctx.textAlign = 'right';
       ctx.fillText(bars[bars.length - 1].date.slice(5), padL + w, cssH - 5);
       ctx.fillStyle = '#F59E0B'; ctx.fillText('MA5', padL + w - 2, padT + 10);
+
+      bindChartCrosshair(canvasId, {
+        kind: 'kline', isUs: true, dpr, cssW, cssH, padL, padT, w, h, minP, maxP, bars
+      });
     } catch (e) {
       ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssW, cssH);
       ctx.fillStyle = '#8C95A6'; ctx.textAlign = 'center';
