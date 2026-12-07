@@ -2009,8 +2009,12 @@
     'https://push2.eastmoney.com',
     'https://82.push2.eastmoney.com'
   ];
+  let push2BlockedUntil = 0;
 
   async function fetchEastmoneyPush(pathAndQuery) {
+    if (Date.now() < push2BlockedUntil) {
+      throw new Error('push2 circuit open');
+    }
     let lastErr = new Error('请求失败');
     for (const host of EM_PUSH_HOSTS) {
       try {
@@ -2020,6 +2024,8 @@
         lastErr = e;
       }
     }
+    // Circuit breaker: skip failing push2 for 3 minutes so live ticks stay instant
+    push2BlockedUntil = Date.now() + 180000;
     throw lastErr;
   }
 
@@ -4724,9 +4730,9 @@
       if (!prev || (it.BILLBOARD_NET_AMT || 0) > (prev.BILLBOARD_NET_AMT || 0)) lhbMap.set(c, it);
     }
 
-    // Pick top 14 candidates from Sina active turnover + top 6 LHB net-buy for K-line scan
+    // Pick top 10 candidates from Sina active turnover + top 5 LHB net-buy for fast K-line scan
     const scanMap = new Map();
-    for (const it of hotList.slice(0, 14)) {
+    for (const it of hotList.slice(0, 10)) {
       const code = String(it.code);
       const sym = String(it.symbol || (code.startsWith('6') ? 'sh' + code : 'sz' + code));
       scanMap.set(code, {
@@ -4740,7 +4746,7 @@
         lhbNet: lhbMap.has(code) ? Number(lhbMap.get(code).BILLBOARD_NET_AMT || 0) : 0
       });
     }
-    for (const [code, it] of Array.from(lhbMap.entries()).slice(0, 8)) {
+    for (const [code, it] of Array.from(lhbMap.entries()).slice(0, 5)) {
       if (scanMap.has(code)) continue;
       if ((it.BILLBOARD_NET_AMT || 0) < 2e7) continue;
       const sid = guessSecid(code);
@@ -5407,6 +5413,7 @@
 
       renderAll();
       renderMarket();
+      saveHomeSnapshot();
       if (isManualRefresh) toast('已更新最新涨停复盘数据');
 
       // Non-blocking background enrichment for main net inflow
@@ -6126,8 +6133,43 @@
     }
   })();
 
+  // ===== Stale-While-Revalidate Local Snapshot (0ms Instant First Paint) =====
+  function saveHomeSnapshot() {
+    try {
+      if (state.isHistorical || !state.stocks.length) return;
+      localStorage.setItem('tanti_home_snap_v1', JSON.stringify({
+        ts: Date.now(),
+        actualDate: state.actualDate,
+        latestTradeDate: state.latestTradeDate,
+        market: state.market,
+        stocks: state.stocks
+      }));
+    } catch (e) {}
+  }
+
+  function restoreHomeSnapshot() {
+    try {
+      const raw = localStorage.getItem('tanti_home_snap_v1');
+      if (!raw) return false;
+      const snap = JSON.parse(raw);
+      if (!snap || !Array.isArray(snap.stocks) || !snap.stocks.length) return false;
+      state.actualDate = snap.actualDate || '';
+      state.queryDate = snap.actualDate || '';
+      state.latestTradeDate = snap.latestTradeDate || '';
+      state.stocks = snap.stocks;
+      state.hasST = snap.stocks.some(s => s.isST);
+      if (snap.market) Object.assign(state.market, snap.market);
+      renderAll();
+      renderMarket();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   window.loadData = loadData;
   window.state = state;
+  restoreHomeSnapshot();
   loadData('', false);
 })();
 </script>

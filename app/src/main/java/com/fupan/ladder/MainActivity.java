@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_PICK_BG = 1001;
     private WebView webView;
-    private final ExecutorService executor = Executors.newFixedThreadPool(4);
+    private final ExecutorService executor = Executors.newFixedThreadPool(8);
     private int safeTopDp = 0;
     private int safeBottomDp = 0;
 
