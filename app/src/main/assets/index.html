@@ -3125,15 +3125,12 @@
     `, () => {
       const ctx = { type: 'stock', secid, code, name, contentId, chartId, chartMode: 'trend', ztItem, lastPrice: ztItem ? ztItem.price : null };
       liveCtxStack.push(ctx);
-      // Priority 1 (0ms): Quote + Intraday chart immediately
       refreshStockQuoteInPlace(ctx);
       drawChart(chartId, secid, 'trend');
-      // Priority 2 (120ms stagger): Forecast + LHB seats so they don't block primary quote/chart
+      loadStockForecast(forecastId, secid, code, ztItem);
       setTimeout(() => {
-        if (!document.getElementById(forecastId)) return;
-        loadStockForecast(forecastId, secid, code, ztItem);
-        loadStockLhbSeats(lhbSeatId, code);
-      }, 120);
+        if (document.getElementById(lhbSeatId)) loadStockLhbSeats(lhbSeatId, code);
+      }, 150);
     });
   };
 
@@ -3556,13 +3553,16 @@
     return out;
   }
 
-  async function loadStockForecast(containerId, secid, code, ztItem) {
+  window.loadStockForecast = async function(containerId, secid, code, ztItem) {
     const box = document.getElementById(containerId);
     if (!box) return;
 
     try {
       const qqSym = secidToTencent(secid);
       let bars = [];
+      let lastErr = '';
+
+      // Source 1: Tencent K-Line
       try {
         const res = await nativeFetchJson(`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${encodeURIComponent(qqSym)},day,,,40,qfq`);
         const node = res && res.data && res.data[qqSym];
@@ -3571,22 +3571,43 @@
           bars = arr.map(row => {
             const p = Array.isArray(row) ? row : String(row).trim().split(/\s+/);
             return { date: String(p[0]), o: Number(p[1]), c: Number(p[2]), h: Number(p[3]), l: Number(p[4]), v: Number(p[5] || 0) };
-          });
+          }).filter(b => b.c > 0 && !isNaN(b.c));
         }
-      } catch (e) {}
+      } catch (e) { lastErr = e.message; }
 
-      if (!bars.length) {
-        const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?ut=fa5fd1943c7b386f172d6893dbfba10b&secid=${encodeURIComponent(secid)}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=101&fqt=1&end=20500101&lmt=40`;
-        const res = await nativeFetchJson(url);
-        const klines = (res && res.data && Array.isArray(res.data.klines)) ? res.data.klines : [];
-        bars = klines.map(line => {
-          const p = line.split(',');
-          return { date: p[0], o: Number(p[1]), c: Number(p[2]), h: Number(p[3]), l: Number(p[4]), v: Number(p[5] || 0) };
-        });
+      // Source 2: Sina Finance K-Line (fast & Render-friendly)
+      if (bars.length < 6 && (qqSym.startsWith('sh') || qqSym.startsWith('sz'))) {
+        try {
+          const sUrl = `https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=${encodeURIComponent(qqSym)}&scale=240&ma=no&datalen=40`;
+          const arr = await nativeFetchJson(sUrl);
+          if (Array.isArray(arr) && arr.length) {
+            bars = arr.map(it => ({
+              date: String(it.day || ''),
+              o: Number(it.open),
+              c: Number(it.close),
+              h: Number(it.high),
+              l: Number(it.low),
+              v: Number(it.volume || 0)
+            })).filter(b => b.c > 0 && !isNaN(b.c));
+          }
+        } catch (e) { lastErr = e.message; }
+      }
+
+      // Source 3: Eastmoney K-Line
+      if (bars.length < 6) {
+        try {
+          const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?ut=fa5fd1943c7b386f172d6893dbfba10b&secid=${encodeURIComponent(secid)}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=101&fqt=1&end=20500101&lmt=40`;
+          const res = await nativeFetchJson(url);
+          const klines = (res && res.data && Array.isArray(res.data.klines)) ? res.data.klines : [];
+          bars = klines.map(line => {
+            const p = line.split(',');
+            return { date: p[0], o: Number(p[1]), c: Number(p[2]), h: Number(p[3]), l: Number(p[4]), v: Number(p[5] || 0) };
+          }).filter(b => b.c > 0 && !isNaN(b.c));
+        } catch (e) { lastErr = e.message; }
       }
 
       if (bars.length < 6) {
-        box.innerHTML = `<div class="fc-card"><div style="text-align:center;color:#848D9E;font-size:12px;padding:10px 0">历史K线样本不足，暂无法生成走势推演</div></div>`;
+        box.innerHTML = `<div class="fc-card"><div style="text-align:center;color:#848D9E;font-size:12px;padding:10px 0">历史K线样本不足${lastErr ? '（' + escapeHtml(lastErr) + '）' : ''} <span style="color:#E53935;font-weight:700;cursor:pointer;margin-left:6px" onclick="loadStockForecast('${escapeAttr(containerId)}','${escapeAttr(secid)}','${escapeAttr(code)}',null)">点击重试</span></div></div>`;
         return;
       }
 
@@ -3757,12 +3778,12 @@
         </div>
       `;
 
-      // Draw projected sparkline (last 5 actual closes + 3 projected days)
-      drawForecastSparkline(canvasId, bars.slice(-5), days);
+      // Draw projected sparkline (isolated so canvas errors never hide forecast cards)
+      try { drawForecastSparkline(canvasId, bars.slice(-5), days); } catch (ce) {}
     } catch (e) {
-      if (box) box.innerHTML = `<div class="fc-card"><div style="text-align:center;color:#848D9E;font-size:12px;padding:10px 0">走势推演暂不可用</div></div>`;
+      if (box) box.innerHTML = `<div class="fc-card"><div style="text-align:center;color:#848D9E;font-size:12px;padding:10px 0">走势推演加载异常：${escapeHtml(e.message)} <span style="color:#E53935;font-weight:700;cursor:pointer;margin-left:6px" onclick="loadStockForecast('${escapeAttr(containerId)}','${escapeAttr(secid)}','${escapeAttr(code)}',null)">点击重试</span></div></div>`;
     }
-  }
+  };
 
   function drawForecastSparkline(canvasId, histBars, forecastDays) {
     const canvas = document.getElementById(canvasId);
