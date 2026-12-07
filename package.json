@@ -1,0 +1,12 @@
+{
+  "name": "tanti",
+  "version": "1.0.0",
+  "description": "Tanti - A-Share Limit-Up Ladder, Dragon-Tiger List, Intraday Speed Monitor & US Market H5/Android App",
+  "main": "h5/server.js",
+  "scripts": {
+    "start": "node h5/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

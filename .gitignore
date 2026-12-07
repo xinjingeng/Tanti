@@ -1,0 +1,12 @@
+# Build outputs & signing keys
+build/
+*.jks
+*.keystore
+*.apk
+
+# Local tunnel binary & logs
+h5/cloudflared.exe
+*.log
+node_modules/
+.DS_Store
+Thumbs.db
