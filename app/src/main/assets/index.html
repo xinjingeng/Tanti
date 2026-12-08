@@ -1500,6 +1500,86 @@
     border-color: #FECDD3;
   }
 
+  .quick-pill.dragon {
+    background: linear-gradient(135deg, #FFF5EB 0%, #FFE4CC 50%, #FFD6D2 100%);
+    border-color: #FDBA74;
+    margin-bottom: 9px;
+    box-shadow: 0 2px 10px rgba(234, 88, 12, 0.12);
+  }
+
+  body.has-custom-bg .quick-pill.dragon {
+    background: rgba(255, 240, 224, var(--card-alpha, 0.86));
+  }
+
+  .dragon-hero {
+    background: linear-gradient(135deg, #991B1B 0%, #C62828 55%, #D97706 100%);
+    border-radius: 13px;
+    padding: 13px 14px;
+    color: #FFFFFF;
+    margin-bottom: 10px;
+    box-shadow: 0 6px 18px rgba(185, 28, 28, 0.24);
+  }
+
+  .dragon-hero-title {
+    font-size: 16px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .dragon-hero-sub {
+    font-size: 11.5px;
+    opacity: 0.92;
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+
+  .dragon-card {
+    background: #FFFFFF;
+    border: 1.5px solid #FED7AA;
+    border-radius: 12px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    box-shadow: 0 2px 8px rgba(217, 119, 6, 0.08);
+    cursor: pointer;
+    transition: transform 0.15s var(--spring), border-color 0.15s ease;
+  }
+
+  .dragon-card:active {
+    transform: scale(0.975);
+    border-color: #DC2626;
+  }
+
+  .dragon-rank {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 6px;
+    color: #FFFFFF;
+    background: linear-gradient(135deg, #D97706, #B91C1C);
+  }
+
+  .dragon-rank.top1 { background: linear-gradient(135deg, #F59E0B, #DC2626); }
+  .dragon-rank.top2 { background: linear-gradient(135deg, #FB923C, #EA580C); }
+  .dragon-rank.top3 { background: linear-gradient(135deg, #FBBF24, #D97706); }
+
+  .dragon-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: #FFF7ED;
+    color: #C2410C;
+    border: 1px solid #FFEDD5;
+  }
+
+  .dragon-tag.red {
+    background: #FEF2F2;
+    color: #DC2626;
+    border-color: #FEE2E2;
+  }
+
   /* Sell Diagnosis Styles */
   .diag-form {
     background: #FFFFFF;
@@ -2041,6 +2121,14 @@
       </div>
       <span class="card-arrow" style="color:#E11D48;font-size:15px">›</span>
     </div>
+  </div>
+
+  <div class="quick-pill dragon" onclick="openDragonPage()">
+    <div style="min-width:0">
+      <div class="qp-title" style="color:#9A3412">🐲 跨年妖龙 · 空间高标 / 60日新高 / 妖股基因池</div>
+      <div class="qp-sub">实时扫描多板总龙、趋势妖股、量价新高与跨年题材共振</div>
+    </div>
+    <span class="card-arrow" style="color:#C2410C;font-size:16px">›</span>
   </div>
 
   <!-- Compact Action Toolbar -->
@@ -5644,6 +5732,198 @@
       box.innerHTML = `<div class="status-box"><div style="margin-bottom:8px">诊断加载失败：${escapeHtml(e.message)}</div><button class="btn-block" onclick="runSellDiagnosis('${escapeAttr(secid)}','${escapeAttr(code)}','${escapeAttr(name)}')">点击重试</button></div>`;
     }
   }
+
+  // ===== Subpage 12: Cross-Year Monster Dragon Stocks (跨年妖龙板块) =====
+  let dragonDataCache = { date: '', list: [] };
+
+  window.openDragonPage = function() {
+    const ymd = state.actualDate || state.queryDate || getRecentWeekdays(1)[0];
+    pushSubpage('🐲 跨年妖龙板块', `${formatDateDisplay(ymd)} · 高标总龙 / 妖股基因 / 60日新高`, `
+      <div class="dragon-hero">
+        <div class="dragon-hero-title">
+          <span>🐲 跨年妖龙监控池</span>
+          <span style="font-size:11px;background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:999px" id="dragonCountBadge">扫描中...</span>
+        </div>
+        <div class="dragon-hero-sub">综合连板空间、近N天多板基因、60日新高突破、低价小盘弹性、主线板块共振与跨年人气实时打分</div>
+      </div>
+      <div class="seg-tabs">
+        <div class="seg-tab active" id="drgTab_all" onclick="renderDragonTab('all')">👑 妖龙总榜</div>
+        <div class="seg-tab" id="drgTab_high" onclick="renderDragonTab('high')">🔥 空间高标</div>
+        <div class="seg-tab" id="drgTab_nh" onclick="renderDragonTab('nh')">✨ 新高潜龙</div>
+      </div>
+      <div id="dragonListBox">
+        <div class="status-box"><div class="spinner"></div><div>正在扫描全市场强势股池与连板高标...</div></div>
+      </div>
+    `, () => fetchAndScoreDragons(ymd));
+  };
+
+  async function fetchAndScoreDragons(ymd) {
+    const box = document.getElementById('dragonListBox');
+    if (dragonDataCache.date === ymd && dragonDataCache.list.length) {
+      renderDragonTab('all');
+      return;
+    }
+
+    const qsUrl = `https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=150&sort=zdp:desc&date=${ymd}`;
+    try {
+      const qsRes = await nativeFetchJson(qsUrl).catch(() => null);
+      const qsPool = (qsRes && qsRes.data && Array.isArray(qsRes.data.pool)) ? qsRes.data.pool : [];
+
+      const sectorCnt = new Map();
+      for (const s of state.stocks) {
+        const k = s.industry || '其他';
+        sectorCnt.set(k, (sectorCnt.get(k) || 0) + 1);
+      }
+
+      const merged = new Map();
+      // 1. Add all today's non-ST limit-up stocks
+      for (const s of state.stocks) {
+        if (s.isST) continue;
+        merged.set(s.code, {
+          code: s.code,
+          market: s.market,
+          name: s.name,
+          price: s.price,
+          pct: s.pct,
+          amount: s.amount,
+          floatCap: s.floatCap,
+          turnover: s.turnover,
+          industry: s.industry || '其他',
+          lbc: s.lbc || 1,
+          zttj: s.zttj || { days: 0, ct: 0 },
+          nh: 0,
+          lb: 0,
+          isZT: true,
+          cm20: s.cm20
+        });
+      }
+
+      // 2. Merge Eastmoney Strong/Monster Stock Pool (强势股池)
+      for (const it of qsPool) {
+        const code = String(it.c || '');
+        const name = String(it.n || '');
+        if (!code || name.toUpperCase().includes('ST')) continue;
+        const prev = merged.get(code);
+        if (prev) {
+          prev.nh = it.nh || prev.nh;
+          prev.lb = it.lb || prev.lb;
+          if (it.zttj && it.zttj.ct > (prev.zttj?.ct || 0)) prev.zttj = it.zttj;
+        } else {
+          merged.set(code, {
+            code,
+            market: it.m === 1 ? 1 : 0,
+            name,
+            price: (it.p || 0) / 1000,
+            pct: Number(it.zdp || 0),
+            amount: Number(it.amount || 0),
+            floatCap: Number(it.ltsz || 0),
+            turnover: Number(it.hs || 0),
+            industry: String(it.hybk || '其他'),
+            lbc: 0,
+            zttj: it.zttj || { days: 0, ct: 0 },
+            nh: it.nh || 0,
+            lb: Number(it.lb || 0),
+            isZT: false,
+            cm20: is20cm(code, it.zdp || 0)
+          });
+        }
+      }
+
+      const yearEndChars = /[龙马骏腾驰羊美祥盛发顺东方天金红福华国兴昌]/;
+      const scored = Array.from(merged.values()).map(s => {
+        let score = 35;
+        const tags = [];
+        const ct = (s.zttj && s.zttj.ct) ? s.zttj.ct : s.lbc;
+        const days = (s.zttj && s.zttj.days) ? s.zttj.days : s.lbc;
+
+        if (s.lbc >= 4) { score += 32; tags.push({ t: `${s.lbc}连板总龙`, red: true }); }
+        else if (s.lbc === 3) { score += 26; tags.push({ t: '3连板高标', red: true }); }
+        else if (s.lbc === 2) { score += 18; tags.push({ t: '2连板梯队', red: true }); }
+        else if (s.isZT) { score += 10; tags.push({ t: '今日涨停', red: true }); }
+
+        if (ct >= 3 && days > 0) {
+          score += Math.min(20, ct * 4);
+          tags.push({ t: `${days}天${ct}板`, red: true });
+        }
+
+        if (s.nh === 1) { score += 14; tags.push({ t: '60日新高', red: false }); }
+        if (s.lb >= 2.0) { score += 9; tags.push({ t: `放量${s.lb.toFixed(1)}倍`, red: false }); }
+        if (s.amount >= 8e8) { score += 10; tags.push({ t: `人气${formatMoney(s.amount, false)}`, red: false }); }
+
+        const sc = sectorCnt.get(s.industry) || 0;
+        if (sc >= 2) { score += 10; tags.push({ t: `主线·${s.industry}`, red: false }); }
+
+        if (s.price > 0 && s.price <= 22 && s.floatCap >= 1.5e9 && s.floatCap <= 1.2e10) {
+          score += 10;
+          tags.push({ t: '低价小盘弹性', red: false });
+        }
+        if (yearEndChars.test(s.name)) {
+          score += 7;
+          tags.push({ t: '跨年玄学基因', red: false });
+        }
+        if (s.cm20) { score += 5; tags.push({ t: '20cm', red: false }); }
+
+        return { ...s, score: Math.min(99, Math.round(score)), tags: tags.slice(0, 4), ct };
+      }).sort((a, b) => b.score - a.score || b.lbc - a.lbc || b.pct - a.pct);
+
+      dragonDataCache = { date: ymd, list: scored };
+      renderDragonTab('all');
+    } catch (e) {
+      if (box) box.innerHTML = `<div class="status-box"><div style="margin-bottom:8px">跨年妖龙池加载失败：${escapeHtml(e.message)}</div><button class="btn-block" onclick="openDragonPage()">重试</button></div>`;
+    }
+  }
+
+  window.renderDragonTab = function(tab) {
+    ['all', 'high', 'nh'].forEach(t => {
+      const el = document.getElementById('drgTab_' + t);
+      if (el) el.classList.toggle('active', t === tab);
+    });
+    const box = document.getElementById('dragonListBox');
+    const badge = document.getElementById('dragonCountBadge');
+    if (!box) return;
+
+    let list = dragonDataCache.list || [];
+    if (tab === 'high') {
+      list = list.filter(s => s.lbc >= 2 || s.ct >= 3);
+    } else if (tab === 'nh') {
+      list = list.filter(s => s.nh === 1);
+    } else {
+      list = list.slice(0, 20);
+    }
+
+    if (badge) badge.textContent = `共筛选 ${list.length} 只`;
+    if (!list.length) {
+      box.innerHTML = `<div class="status-box">当前分类暂无符合条件的妖龙标的</div>`;
+      return;
+    }
+
+    box.innerHTML = list.map((s, idx) => {
+      const sid = `${s.market}.${s.code}`;
+      const pCls = s.pct >= 0 ? 'up' : 'down';
+      const sign = s.pct >= 0 ? '+' : '';
+      const rankCls = idx === 0 ? 'top1' : (idx === 1 ? 'top2' : (idx === 2 ? 'top3' : ''));
+      const rankLbl = idx === 0 ? '👑 妖龙榜一' : (idx === 1 ? '🥈 妖龙榜二' : (idx === 2 ? '🥉 妖龙榜三' : `TOP ${idx + 1}`));
+      return `<div class="dragon-card" onclick="openStockPage('${sid}','${escapeAttr(s.code)}','${escapeAttr(s.name)}')">
+        <div class="rec-top">
+          <div class="rec-name-wrap">
+            <span class="dragon-rank ${rankCls}">${rankLbl}</span>
+            <span class="rec-name">${escapeHtml(s.name)}</span>
+            <span class="rec-code">${s.code}</span>
+          </div>
+          <span class="rec-score">妖力 ${s.score}</span>
+        </div>
+        <div class="rec-metrics">
+          <div><div class="rm-k">最新价</div><div class="rm-v ${pCls}">¥${s.price ? s.price.toFixed(2) : '--'}</div></div>
+          <div><div class="rm-k">涨跌幅</div><div class="rm-v ${pCls}">${sign}${s.pct.toFixed(2)}%</div></div>
+          <div><div class="rm-k">成交额</div><div class="rm-v">${formatMoney(s.amount, false)}</div></div>
+          <div><div class="rm-k">流通市值</div><div class="rm-v">${formatMoney(s.floatCap, false)}</div></div>
+        </div>
+        <div class="rec-tags">
+          ${s.tags.map(tg => `<span class="dragon-tag${tg.red ? ' red' : ''}">${escapeHtml(tg.t)}</span>`).join('')}
+        </div>
+      </div>`;
+    }).join('') + `<div class="disclaimer">⚠ 跨年妖龙池基于连板高度、60日新高、量价人气与板块共振自动筛选，高标波动极大，仅供复盘研究参考，切勿盲目追高。</div>`;
+  };
 
   // ===== Main Page Data Fetching =====
   async function loadMarketOverview() {
