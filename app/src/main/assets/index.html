@@ -1501,15 +1501,87 @@
   }
 
   .quick-pill.dragon {
-    background: linear-gradient(135deg, #FFF5EB 0%, #FFE4CC 50%, #FFD6D2 100%);
+    background: linear-gradient(135deg, #FFF5EB 0%, #FFE4CC 100%);
     border-color: #FDBA74;
-    margin-bottom: 9px;
-    box-shadow: 0 2px 10px rgba(234, 88, 12, 0.12);
+  }
+
+  .quick-pill.port {
+    background: linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%);
+    border-color: #C7D2FE;
   }
 
   body.has-custom-bg .quick-pill.dragon {
     background: rgba(255, 240, 224, var(--card-alpha, 0.86));
   }
+
+  body.has-custom-bg .quick-pill.port {
+    background: rgba(232, 237, 255, var(--card-alpha, 0.86));
+  }
+
+  /* Portfolio Analysis Styles */
+  .port-hero {
+    background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
+    border-radius: 14px;
+    padding: 14px;
+    color: #FFFFFF;
+    margin-bottom: 10px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2);
+  }
+
+  .port-total-lbl { font-size: 11px; color: rgba(255,255,255,0.72); }
+  .port-total-val { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 3px 0 10px; }
+
+  .port-sub-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    padding-top: 10px;
+  }
+
+  .port-sub-k { font-size: 10px; color: rgba(255,255,255,0.68); }
+  .port-sub-v { font-size: 13px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  .alloc-bar {
+    height: 10px;
+    border-radius: 5px;
+    overflow: hidden;
+    display: flex;
+    background: #EEF1F6;
+    margin: 8px 0;
+  }
+
+  .hold-card {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+  }
+
+  .hold-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #ECEFF5;
+  }
+
+  .hold-btn {
+    flex: 1;
+    height: 28px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #F8F9FC;
+    color: #363E4F;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .hold-btn.diag { background: #FFF1F2; border-color: #FECDD3; color: #BE123C; }
+  .hold-btn.del  { flex: 0 0 auto; padding: 0 10px; color: #939CAD; }
 
   .dragon-hero {
     background: linear-gradient(135deg, #991B1B 0%, #C62828 55%, #D97706 100%);
@@ -2123,12 +2195,21 @@
     </div>
   </div>
 
-  <div class="quick-pill dragon" onclick="openDragonPage()">
-    <div style="min-width:0">
-      <div class="qp-title" style="color:#9A3412">🐲 跨年妖龙 · 空间高标 / 60日新高 / 妖股基因池</div>
-      <div class="qp-sub">实时扫描多板总龙、趋势妖股、量价新高与跨年题材共振</div>
+  <div class="quick-bar-2">
+    <div class="quick-pill dragon" onclick="openDragonPage()">
+      <div style="min-width:0">
+        <div class="qp-title" style="color:#9A3412">🐲 跨年妖龙</div>
+        <div class="qp-sub">高标总龙 · 60日新高</div>
+      </div>
+      <span class="card-arrow" style="color:#C2410C;font-size:15px">›</span>
     </div>
-    <span class="card-arrow" style="color:#C2410C;font-size:16px">›</span>
+    <div class="quick-pill port" onclick="openPortfolioPage()">
+      <div style="min-width:0">
+        <div class="qp-title" style="color:#3730A3">📊 持仓分析</div>
+        <div class="qp-sub">实时盈亏 · 仓位体检</div>
+      </div>
+      <span class="card-arrow" style="color:#4F46E5;font-size:15px">›</span>
+    </div>
   </div>
 
   <!-- Compact Action Toolbar -->
@@ -5390,7 +5471,7 @@
   let diagSearchSeq = 0;
   let diagSelected = null; // { secid, code, name }
 
-  window.openSellDiagPage = function(prefillSecid, prefillCode, prefillName) {
+  window.openSellDiagPage = function(prefillSecid, prefillCode, prefillName, prefillCost) {
     diagSelected = (prefillSecid && prefillCode) ? { secid: prefillSecid, code: prefillCode, name: prefillName || prefillCode } : null;
     pushSubpage('🔔 卖出诊断 · 是否适合抛出', '输入股票名称或代码，多维度量价诊断', `
       <div class="diag-form">
@@ -5401,7 +5482,7 @@
           </div>
         </div>
         <div class="diag-row">
-          <input class="diag-input" id="diagCostInput" type="number" step="0.01" inputmode="decimal" placeholder="持仓成本价（选填，用于计算浮盈止盈/止损）" />
+          <input class="diag-input" id="diagCostInput" type="number" step="0.01" inputmode="decimal" value="${prefillCost ? escapeAttr(String(prefillCost)) : ''}" placeholder="持仓成本价（选填，用于计算浮盈止盈/止损）" />
           <button class="btn-block" onclick="triggerDiagFromInput()">立即诊断</button>
         </div>
       </div>
@@ -5924,6 +6005,272 @@
       </div>`;
     }).join('') + `<div class="disclaimer">⚠ 跨年妖龙池基于连板高度、60日新高、量价人气与板块共振自动筛选，高标波动极大，仅供复盘研究参考，切勿盲目追高。</div>`;
   };
+
+  // ===== Subpage 13: Portfolio Analysis (持仓分析) =====
+  const PORT_KEY = 'tanti_holdings_v1';
+  const ALLOC_COLORS = ['#E53935', '#F59E0B', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B'];
+  let portSearchTimer = null;
+  let portSearchSeq = 0;
+  let portPicked = null;
+
+  function loadHoldings() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(PORT_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function saveHoldings(arr) {
+    try { localStorage.setItem(PORT_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  window.openPortfolioPage = function() {
+    portPicked = null;
+    pushSubpage('📊 持仓分析 · 实时盈亏', '添加你的持仓股，自动算盈亏、集中度与风控体检', `
+      <div id="portHeroWrap"></div>
+      <div class="diag-form" style="margin-bottom:10px">
+        <div style="font-size:12.5px;font-weight:800;color:#141821;margin-bottom:7px">+ 添加 / 更新持仓</div>
+        <div class="diag-row" style="position:relative">
+          <div style="flex:1;position:relative;min-width:0">
+            <input class="diag-input" id="portStockInput" type="text" placeholder="输入股票名称 / 代码（如 贵州茅台、002352）" oninput="onPortSearchInput()" />
+            <div class="search-dropdown" id="portDropdown" style="top:42px"></div>
+          </div>
+        </div>
+        <div class="diag-row">
+          <input class="diag-input" id="portCostInput" type="number" step="0.01" inputmode="decimal" placeholder="成本价(元)" />
+          <input class="diag-input" id="portSharesInput" type="number" step="100" inputmode="numeric" placeholder="股数(如1000)" />
+          <button class="btn-block" onclick="addHoldingFromForm()">保存</button>
+        </div>
+      </div>
+      <div id="portHealthWrap"></div>
+      <div id="portListWrap"></div>
+    `, () => {
+      liveCtxStack.push({ type: 'portfolio' });
+      refreshPortfolioInPlace();
+    });
+  };
+
+  window.onPortSearchInput = function() {
+    const input = document.getElementById('portStockInput');
+    const dd = document.getElementById('portDropdown');
+    if (!input || !dd) return;
+    const q = input.value.trim();
+    portPicked = null;
+    if (!q) { dd.classList.remove('open'); return; }
+    dd.classList.add('open');
+    dd.innerHTML = `<div class="sd-head"><span>匹配A股</span><span>搜索中...</span></div>`;
+    clearTimeout(portSearchTimer);
+    const seq = ++portSearchSeq;
+    portSearchTimer = setTimeout(async () => {
+      try {
+        const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(q)}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=6`;
+        const res = await nativeFetchJson(url);
+        if (seq !== portSearchSeq) return;
+        const rows = (res && res.QuotationCodeTable && Array.isArray(res.QuotationCodeTable.Data))
+          ? res.QuotationCodeTable.Data.filter(x => x.Classify === 'AStock') : [];
+        if (!rows.length) {
+          dd.innerHTML = `<div style="padding:12px;text-align:center;color:#848D9E;font-size:12px">未找到相关A股</div>`;
+          return;
+        }
+        dd.innerHTML = rows.map(r => {
+          const code = String(r.Code || ''), name = String(r.Name || '');
+          const secid = String(r.QuoteID || guessSecid(code));
+          return `<div class="sd-item" onclick="pickPortStock('${escapeAttr(secid)}','${escapeAttr(code)}','${escapeAttr(name)}')">
+            <div class="sd-left"><span class="sd-name">${escapeHtml(name)}</span><span class="sd-code">${escapeHtml(code)}</span></div>
+            <span class="mkt-tag">${escapeHtml(r.SecurityTypeName || 'A股')}</span>
+          </div>`;
+        }).join('');
+      } catch (e) {}
+    }, 180);
+  };
+
+  window.pickPortStock = function(secid, code, name) {
+    haptic();
+    portPicked = { secid, code, name };
+    const input = document.getElementById('portStockInput');
+    const dd = document.getElementById('portDropdown');
+    if (input) input.value = `${name} (${code})`;
+    if (dd) dd.classList.remove('open');
+  };
+
+  window.addHoldingFromForm = async function() {
+    haptic();
+    const cost = Number(document.getElementById('portCostInput')?.value);
+    const shares = Number(document.getElementById('portSharesInput')?.value);
+    const q = (document.getElementById('portStockInput')?.value || '').trim();
+    if (!q) { toast('请输入股票名称或代码'); return; }
+    if (!cost || cost <= 0 || !shares || shares <= 0) { toast('请填写有效的成本价和持仓股数'); return; }
+
+    let item = portPicked;
+    if (!item) {
+      try {
+        const res = await nativeFetchJson(`https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(q)}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=3`);
+        const rows = (res && res.QuotationCodeTable && Array.isArray(res.QuotationCodeTable.Data))
+          ? res.QuotationCodeTable.Data.filter(x => x.Classify === 'AStock') : [];
+        if (!rows.length) { toast('未匹配到A股，请从下拉列表选择'); return; }
+        const r = rows[0];
+        item = { secid: String(r.QuoteID || guessSecid(r.Code)), code: String(r.Code), name: String(r.Name) };
+      } catch (e) { toast('搜索失败'); return; }
+    }
+
+    const list = loadHoldings().filter(x => x.code !== item.code);
+    list.unshift({ ...item, cost, shares });
+    saveHoldings(list);
+    portPicked = null;
+    document.getElementById('portStockInput').value = '';
+    document.getElementById('portCostInput').value = '';
+    document.getElementById('portSharesInput').value = '';
+    document.getElementById('portDropdown')?.classList.remove('open');
+    toast(`已保存持仓：${item.name}`);
+    refreshPortfolioInPlace();
+  };
+
+  window.removeHolding = function(code) {
+    haptic();
+    saveHoldings(loadHoldings().filter(x => x.code !== code));
+    toast('已移除持仓');
+    refreshPortfolioInPlace();
+  };
+
+  async function refreshPortfolioInPlace() {
+    const heroWrap = document.getElementById('portHeroWrap');
+    const healthWrap = document.getElementById('portHealthWrap');
+    const listWrap = document.getElementById('portListWrap');
+    if (!heroWrap || !listWrap) return;
+
+    const holdings = loadHoldings();
+    if (!holdings.length) {
+      heroWrap.innerHTML = `<div class="port-hero">
+        <div class="port-total-lbl">总持仓市值（元）</div>
+        <div class="port-total-val">¥0.00</div>
+        <div style="font-size:11.5px;opacity:0.8">在下方添加你的持仓股票，即刻开启 3 秒实时盈亏与仓位风控体检</div>
+      </div>`;
+      if (healthWrap) healthWrap.innerHTML = '';
+      listWrap.innerHTML = `<div class="status-box">暂无持仓记录 · 仅保存在你的本机浏览器/App中</div>`;
+      return;
+    }
+
+    try {
+      const syms = holdings.map(h => secidToTencent(h.secid)).join(',');
+      const txt = await nativeFetchText(`https://qt.gtimg.cn/q=${syms}`);
+      const qMap = parseTencentQuotes(txt);
+
+      let totalMv = 0, totalCost = 0, todayPnl = 0, winCnt = 0, lossCnt = 0;
+      const rows = holdings.map(h => {
+        const qq = qMap[secidToTencent(h.secid)];
+        const price = (qq && !isNaN(qq.price)) ? qq.price : h.cost;
+        const preClose = (qq && !isNaN(qq.preClose)) ? qq.preClose : price;
+        const pct = (qq && !isNaN(qq.pct)) ? qq.pct : 0;
+        const mv = price * h.shares;
+        const costAmt = h.cost * h.shares;
+        const pnl = mv - costAmt;
+        const pnlPct = costAmt > 0 ? (pnl / costAmt * 100) : 0;
+        const dayPnl = (price - preClose) * h.shares;
+        totalMv += mv;
+        totalCost += costAmt;
+        todayPnl += dayPnl;
+        if (pnl >= 0) winCnt++; else lossCnt++;
+        return { ...h, price, pct, mv, costAmt, pnl, pnlPct, dayPnl };
+      });
+
+      const totalPnl = totalMv - totalCost;
+      const totalPnlPct = totalCost > 0 ? (totalPnl / totalCost * 100) : 0;
+      const pnlColor = totalPnl >= 0 ? '#FF8A80' : '#69F0AE';
+      const dayColor = todayPnl >= 0 ? '#FF8A80' : '#69F0AE';
+
+      heroWrap.innerHTML = `<div class="port-hero">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="port-total-lbl">总持仓市值（元）</span>
+          <span style="font-size:10.5px;opacity:0.75">● 实时 ${nowStamp()}</span>
+        </div>
+        <div class="port-total-val">¥${totalMv.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div class="port-sub-grid">
+          <div>
+            <div class="port-sub-k">累计浮盈</div>
+            <div class="port-sub-v" style="color:${pnlColor}">${totalPnl >= 0 ? '+' : ''}${totalPnl.toFixed(0)} (${totalPnlPct >= 0 ? '+' : ''}${totalPnlPct.toFixed(2)}%)</div>
+          </div>
+          <div>
+            <div class="port-sub-k">今日实时盈亏</div>
+            <div class="port-sub-v" style="color:${dayColor}">${todayPnl >= 0 ? '+' : ''}${todayPnl.toFixed(0)}</div>
+          </div>
+          <div>
+            <div class="port-sub-k">盈亏分布</div>
+            <div class="port-sub-v">盈${winCnt} / 亏${lossCnt}</div>
+          </div>
+        </div>
+      </div>`;
+
+      // Portfolio Risk & Concentration Health Check
+      rows.sort((a, b) => b.mv - a.mv);
+      const maxWeight = totalMv > 0 ? (rows[0].mv / totalMv * 100) : 0;
+      const tips = [];
+      let healthScore = 88;
+      if (maxWeight > 55 && rows.length > 1) {
+        healthScore -= 16;
+        tips.push({ t: `单票集中度偏高：${rows[0].name} 占比 ${maxWeight.toFixed(1)}%，建议控制在 40% 以内分散风险`, risk: true });
+      } else if (rows.length === 1) {
+        healthScore -= 10;
+        tips.push({ t: `当前单票满仓持有 ${rows[0].name}，注意单股黑天鹅与波动风险`, risk: true });
+      }
+      const takeProfits = rows.filter(r => r.pnlPct >= 15);
+      if (takeProfits.length) {
+        tips.push({ t: `止盈提示：${takeProfits.map(x => x.name).join('、')} 浮盈已超 15%，可考虑分批锁利`, risk: false });
+      }
+      const stopLosses = rows.filter(r => r.pnlPct <= -7);
+      if (stopLosses.length) {
+        healthScore -= 15;
+        tips.push({ t: `止损警戒：${stopLosses.map(x => x.name).join('、')} 浮亏超 7%，建议点击下方「卖出诊断」检查破位风险`, risk: true });
+      }
+      if (!tips.length) {
+        tips.push({ t: '当前仓位结构与盈亏回撤处于健康区间，继续按均线节奏跟踪即可', risk: false });
+      }
+
+      if (healthWrap) {
+        healthWrap.innerHTML = `<div class="sig-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span style="font-size:13px;font-weight:800;color:#141821">🛡️ 仓位集中度与风控体检</span>
+            <span class="rec-score build">健康 ${Math.max(45, healthScore)}分</span>
+          </div>
+          <div class="alloc-bar">
+            ${rows.map((r, i) => `<div style="width:${(totalMv > 0 ? r.mv / totalMv * 100 : 0).toFixed(1)}%;background:${ALLOC_COLORS[i % ALLOC_COLORS.length]}"></div>`).join('')}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:10.5px;color:#556075;margin-bottom:8px">
+            ${rows.map((r, i) => `<span><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${ALLOC_COLORS[i % ALLOC_COLORS.length]};margin-right:3px"></i>${escapeHtml(r.name)} ${(totalMv > 0 ? r.mv / totalMv * 100 : 0).toFixed(1)}%</span>`).join('')}
+          </div>
+          ${tips.map(tp => `<div style="font-size:11.5px;padding:5px 8px;border-radius:7px;margin-top:4px;background:${tp.risk ? '#FFF1F2' : '#ECFDF5'};color:${tp.risk ? '#BE123C' : '#047857'}">${tp.risk ? '⚠ ' : '✅ '}${escapeHtml(tp.t)}</div>`).join('')}
+        </div>`;
+      }
+
+      listWrap.innerHTML = rows.map(r => {
+        const w = totalMv > 0 ? (r.mv / totalMv * 100).toFixed(1) : '0.0';
+        const pnlCls = r.pnl >= 0 ? 'up' : 'down';
+        const pctCls = r.pct >= 0 ? 'up' : 'down';
+        return `<div class="hold-card">
+          <div class="rec-top" style="margin-bottom:5px">
+            <div class="rec-name-wrap">
+              <span class="rec-name">${escapeHtml(r.name)}</span>
+              <span class="rec-code">${r.code}</span>
+              <span class="mkt-tag">占 ${w}%</span>
+            </div>
+            <span class="${pnlCls}" style="font-size:14px;font-weight:800;font-variant-numeric:tabular-nums">${r.pnl >= 0 ? '+' : ''}¥${r.pnl.toFixed(0)} (${r.pnlPct >= 0 ? '+' : ''}${r.pnlPct.toFixed(2)}%)</span>
+          </div>
+          <div class="rec-metrics" style="margin-bottom:0">
+            <div><div class="rm-k">现价</div><div class="rm-v ${pctCls}">¥${r.price.toFixed(2)}</div></div>
+            <div><div class="rm-k">成本价</div><div class="rm-v">¥${r.cost.toFixed(2)}</div></div>
+            <div><div class="rm-k">持仓股数</div><div class="rm-v">${r.shares}</div></div>
+            <div><div class="rm-k">今日涨跌</div><div class="rm-v ${pctCls}">${r.pct >= 0 ? '+' : ''}${r.pct.toFixed(2)}%</div></div>
+          </div>
+          <div class="hold-actions">
+            <button class="hold-btn" onclick="openStockPage('${escapeAttr(r.secid)}','${escapeAttr(r.code)}','${escapeAttr(r.name)}')">看K线与推演</button>
+            <button class="hold-btn diag" onclick="openSellDiagPage('${escapeAttr(r.secid)}','${escapeAttr(r.code)}','${escapeAttr(r.name)}',${r.cost})">🔔 卖出诊断</button>
+            <button class="hold-btn del" onclick="removeHolding('${escapeAttr(r.code)}')">删</button>
+          </div>
+        </div>`;
+      }).join('');
+    } catch (e) {
+      listWrap.innerHTML = `<div class="status-box">持仓行情刷新失败：${escapeHtml(e.message)}</div>`;
+    }
+  }
 
   // ===== Main Page Data Fetching =====
   async function loadMarketOverview() {
@@ -6637,6 +6984,8 @@
           if (ctx.period === 'trend' && liveTickCount % 2 === 0) {
             drawUsChart(ctx.chartId, ctx.kSym, 'trend', true);
           }
+        } else if (ctx && ctx.type === 'portfolio') {
+          await refreshPortfolioInPlace();
         }
       }
     } catch (e) {} finally {
