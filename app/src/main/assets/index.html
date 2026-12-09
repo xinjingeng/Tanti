@@ -1518,6 +1518,102 @@
     background: rgba(232, 237, 255, var(--card-alpha, 0.86));
   }
 
+  .quick-bar-1 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .quick-pill.yidong {
+    background: linear-gradient(135deg, #FFF7ED 0%, #FEE2E2 100%);
+    border-color: #FCA5A5;
+  }
+
+  body.has-custom-bg .quick-pill.yidong {
+    background: rgba(254, 235, 232, var(--card-alpha, 0.86));
+  }
+
+  .yd-hero {
+    background: linear-gradient(135deg, #B91C1C 0%, #EA580C 100%);
+    border-radius: 14px;
+    padding: 13px 14px;
+    color: #FFFFFF;
+    margin-bottom: 10px;
+    box-shadow: 0 6px 18px rgba(185, 28, 28, 0.22);
+  }
+  .yd-hero-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .yd-hero-sub {
+    font-size: 11px;
+    color: rgba(255,255,255,0.88);
+    margin-top: 4px;
+    line-height: 1.45;
+  }
+  .yd-card {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .yd-card:active { transform: scale(0.985); }
+  .yd-card.severe { border-left: 3.5px solid #DC2626; }
+  .yd-card.soon { border-left: 3.5px solid #EA580C; }
+  .yd-card.normal { border-left: 3.5px solid #D97706; }
+  .yd-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .yd-badge.red { background: #FEE2E2; color: #B91C1C; }
+  .yd-badge.orange { background: #FFEDD5; color: #C2410C; }
+  .yd-badge.amber { background: #FEF3C7; color: #B45309; }
+  .yd-badge.green { background: #DCFCE7; color: #15803D; }
+  .yd-bar-wrap {
+    margin: 7px 0 6px;
+  }
+  .yd-bar-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: #64748B;
+    margin-bottom: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .yd-bar-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #F1F5F9;
+    overflow: hidden;
+  }
+  .yd-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s ease;
+  }
+  .yd-bar-fill.red { background: linear-gradient(90deg, #F97316, #DC2626); }
+  .yd-bar-fill.orange { background: linear-gradient(90deg, #FBBF24, #EA580C); }
+  .yd-bar-fill.amber { background: linear-gradient(90deg, #FCD34D, #D97706); }
+  .yd-search-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    position: relative;
+  }
+
   /* Portfolio Analysis Styles */
   .port-hero {
     background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
@@ -2209,6 +2305,16 @@
         <div class="qp-sub">实时盈亏 · 仓位体检</div>
       </div>
       <span class="card-arrow" style="color:#4F46E5;font-size:15px">›</span>
+    </div>
+  </div>
+
+  <div class="quick-bar-1">
+    <div class="quick-pill yidong" onclick="openYidongPage()">
+      <div style="min-width:0">
+        <div class="qp-title" style="color:#B91C1C">⚡ 即将触发异动</div>
+        <div class="qp-sub">10日+100% / 30日+200% 严重异动预警 · 明日触发价精确测算</div>
+      </div>
+      <span class="card-arrow" style="color:#DC2626;font-size:15px">›</span>
     </div>
   </div>
 
@@ -6271,6 +6377,441 @@
       listWrap.innerHTML = `<div class="status-box">持仓行情刷新失败：${escapeHtml(e.message)}</div>`;
     }
   }
+
+  // ===== Subpage 14: Imminent Regulatory Deviation / Abnormal Volatility Alert (即将触发异动) =====
+  let yidongCache = { date: '', list: [], idxMap: null };
+  let ydSearchTimer = null;
+  let ydSearchSeq = 0;
+
+  function getStockLimitRule(code, name) {
+    const isST = /ST/i.test(name || '');
+    const isBJ = /^(4|8|92)/.test(code || '');
+    const is20 = /^(30|688)/.test(code || '');
+    if (isBJ) return { board: '北交所', limitPct: 30, reg3Thresh: 40, idxSym: 'sh000001', isST };
+    if (is20) return { board: code.startsWith('688') ? '科创板' : '创业板', limitPct: 20, reg3Thresh: 30, idxSym: code.startsWith('688') ? 'sh000001' : 'sz399006', isST };
+    const idxSym = code.startsWith('6') ? 'sh000001' : 'sz399106';
+    if (isST) return { board: 'ST', limitPct: 5, reg3Thresh: 12, idxSym, isST: true };
+    return { board: code.startsWith('6') ? '沪主板' : '深主板', limitPct: 10, reg3Thresh: 20, idxSym, isST: false };
+  }
+
+  async function fetchDailyBars35(qqSym) {
+    try {
+      const res = await nativeFetchJson(`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${encodeURIComponent(qqSym)},day,,,36,qfq`);
+      const node = res && res.data && res.data[qqSym];
+      const arr = (node && (node.qfqday || node.day)) || [];
+      if (!Array.isArray(arr) || arr.length < 5) return null;
+      return arr.map(row => {
+        const p = Array.isArray(row) ? row : String(row).trim().split(/\s+/);
+        return { date: String(p[0]), c: Number(p[2]) };
+      }).filter(b => b.date && isFinite(b.c) && b.c > 0);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function calcYidongMetrics(stock, bars, idxBarsMap) {
+    if (!bars || bars.length < 4) return null;
+    const rule = getStockLimitRule(stock.code, stock.name);
+    const idxBars = idxBarsMap[rule.idxSym] || idxBarsMap['sh000001'] || [];
+    const idxByDate = new Map(idxBars.map(b => [b.date, b.c]));
+    const n = bars.length;
+    const lastBar = bars[n - 1];
+    const lastClose = stock.price > 0 ? stock.price : lastBar.c;
+    const idxNow = idxByDate.get(lastBar.date) || (idxBars.length ? idxBars[idxBars.length - 1].c : 0);
+
+    function calcWindow(windowDays, threshold) {
+      // Tomorrow will complete a `windowDays` trading day window starting from bar[n - windowDays]
+      if (n < windowDays) return null;
+      const baseBar = bars[n - windowDays];
+      const idxBase = idxByDate.get(baseBar.date);
+      const stkGainElapsed = (lastClose / baseBar.c - 1) * 100;
+      const idxGainElapsed = (idxBase && idxNow) ? ((idxNow / idxBase - 1) * 100) : 0;
+      const devElapsed = stkGainElapsed - idxGainElapsed;
+      // Target total stock gain tomorrow (assuming index flat tomorrow): threshold + idxGainElapsed
+      const targetClose = baseBar.c * (1 + (threshold + idxGainElapsed) / 100);
+      const needPct = (targetClose / lastClose - 1) * 100;
+
+      // Also check if ALREADY triggered today (window of `windowDays` ending today: base is n - windowDays - 1)
+      let triggeredToday = false;
+      let devToday = devElapsed;
+      if (n >= windowDays + 1) {
+        const baseToday = bars[n - windowDays - 1];
+        const idxBaseToday = idxByDate.get(baseToday.date);
+        const sgT = (lastClose / baseToday.c - 1) * 100;
+        const igT = (idxBaseToday && idxNow) ? ((idxNow / idxBaseToday - 1) * 100) : 0;
+        devToday = sgT - igT;
+        if (devToday >= threshold) triggeredToday = true;
+      }
+      return { windowDays, threshold, devElapsed, devToday, needPct, targetClose, triggeredToday };
+    }
+
+    const w10 = calcWindow(10, 100);
+    const w30 = calcWindow(30, 200);
+    const w3 = calcWindow(3, rule.reg3Thresh);
+
+    // Determine highest urgency alert
+    let primary = null;
+    let level = 'watch'; // 'triggered' | 'severe1' | 'severe2' | 'reg1' | 'watch'
+    let badgeText = '';
+    let badgeCls = 'amber';
+    let urgencyScore = 0;
+
+    const sevCandidates = [w10, w30].filter(Boolean);
+    const triggeredSev = sevCandidates.find(w => w.triggeredToday);
+    if (triggeredSev) {
+      primary = triggeredSev;
+      level = 'triggered';
+      badgeText = `🔴 今日已触${triggeredSev.windowDays}日严重异动`;
+      badgeCls = 'red';
+      urgencyScore = 1000 + triggeredSev.devToday;
+    } else {
+      // Pick the severe window closest to triggering (smallest needPct)
+      const bestSev = sevCandidates.sort((a, b) => a.needPct - b.needPct)[0];
+      if (bestSev && bestSev.needPct <= rule.limitPct + 0.5) {
+        primary = bestSev;
+        level = 'severe1';
+        badgeText = bestSev.needPct <= 0
+          ? `🚨 明日平开即触${bestSev.windowDays}日严重异动`
+          : `🚨 明日+${bestSev.needPct.toFixed(1)}%触${bestSev.windowDays}日严重异动`;
+        badgeCls = 'red';
+        urgencyScore = 800 - bestSev.needPct * 10;
+      } else if (bestSev && bestSev.needPct <= rule.limitPct * 2.2) {
+        primary = bestSev;
+        level = 'severe2';
+        badgeText = `🔥 2板内触${bestSev.windowDays}日严重异动 (+${bestSev.needPct.toFixed(1)}%)`;
+        badgeCls = 'orange';
+        urgencyScore = 600 - bestSev.needPct * 5;
+      } else if (w3 && (w3.triggeredToday || w3.needPct <= rule.limitPct + 0.5)) {
+        primary = w3;
+        level = 'reg1';
+        badgeText = w3.triggeredToday
+          ? `⚡ 今日已触3日常规异动 (+${w3.devToday.toFixed(1)}%)`
+          : `⚡ 明日+${Math.max(0, w3.needPct).toFixed(1)}%触3日常规异动`;
+        badgeCls = 'amber';
+        urgencyScore = 400 - Math.max(0, w3.needPct) * 5;
+      } else if (bestSev && bestSev.devElapsed >= bestSev.threshold * 0.55) {
+        primary = bestSev;
+        level = 'watch';
+        badgeText = `👀 ${bestSev.windowDays}日偏离已达 +${bestSev.devElapsed.toFixed(1)}%`;
+        badgeCls = 'amber';
+        urgencyScore = 200 + (bestSev.devElapsed / bestSev.threshold) * 100;
+      } else if (w3 && w3.devElapsed >= rule.reg3Thresh * 0.45) {
+        primary = w3;
+        level = 'watch';
+        badgeText = `👀 2日偏离 +${w3.devElapsed.toFixed(1)}%`;
+        badgeCls = 'green';
+        urgencyScore = 100 + w3.devElapsed;
+      } else {
+        primary = bestSev || w3;
+        level = 'safe';
+        badgeText = '暂未临近异动红线';
+        badgeCls = 'green';
+        urgencyScore = 10;
+      }
+    }
+
+    return {
+      ...stock,
+      price: lastClose,
+      rule,
+      w10,
+      w30,
+      w3,
+      primary,
+      level,
+      badgeText,
+      badgeCls,
+      urgencyScore
+    };
+  }
+
+  window.openYidongPage = function() {
+    const ymd = state.actualDate || state.queryDate || getRecentWeekdays(1)[0];
+    pushSubpage('⚡ 即将触发异动板块', `${formatDateDisplay(ymd)} · 10日+100% / 30日+200% / 3日偏离预警`, `
+      <div class="yd-hero">
+        <div class="yd-hero-title">
+          <span>⚡ 异动红线实时雷达</span>
+          <span style="font-size:11px;background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:999px" id="ydCountBadge">测算中...</span>
+        </div>
+        <div class="yd-hero-sub">实时对齐对应基准指数（上证/深综/创业板指），精准测算全市场连板高标与强势股距离 10日+100%、30日+200% 严重异动及 3日常规异动的精确触发价与涨幅空间</div>
+      </div>
+
+      <div class="yd-search-row">
+        <input class="diag-input" id="ydStockInput" type="text" placeholder="查任意个股异动空间（输入代码或简称，如 002352）" oninput="onYdSearchInput()" style="flex:1" />
+        <div class="search-dropdown" id="ydDropdown" style="top:42px"></div>
+      </div>
+      <div id="ydSingleResult"></div>
+
+      <div class="seg-tabs">
+        <div class="seg-tab active" id="ydTab_all" onclick="renderYidongTab('all')">🚨 全部预警</div>
+        <div class="seg-tab" id="ydTab_severe" onclick="renderYidongTab('severe')">🔴 严重异动</div>
+        <div class="seg-tab" id="ydTab_tom1" onclick="renderYidongTab('tom1')">⚡ 明日1板触发</div>
+        <div class="seg-tab" id="ydTab_reg" onclick="renderYidongTab('reg')">📋 3日异动</div>
+      </div>
+
+      <div id="ydListBox">
+        <div class="status-box"><div class="spinner"></div><div id="ydProgressTxt">正在拉取基准指数与高标日K线测算偏离值...</div></div>
+      </div>
+    `, () => fetchAndAnalyzeYidong(ymd));
+  };
+
+  async function ensureYidongIdxMap() {
+    if (yidongCache.idxMap && Object.keys(yidongCache.idxMap).length) return yidongCache.idxMap;
+    const [sh, sz, cyb] = await Promise.all([
+      fetchDailyBars35('sh000001'),
+      fetchDailyBars35('sz399106'),
+      fetchDailyBars35('sz399006')
+    ]);
+    const idxMap = {
+      sh000001: sh || [],
+      sz399106: sz || sh || [],
+      sz399006: cyb || sz || sh || []
+    };
+    yidongCache.idxMap = idxMap;
+    return idxMap;
+  }
+
+  async function fetchAndAnalyzeYidong(ymd) {
+    const box = document.getElementById('ydListBox');
+    if (yidongCache.date === ymd && yidongCache.list.length) {
+      renderYidongTab('all');
+      return;
+    }
+
+    try {
+      const qsUrl = `https://push2ex.eastmoney.com/getTopicQSPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=120&sort=zdp:desc&date=${ymd}`;
+      const [idxMap, qsRes] = await Promise.all([
+        ensureYidongIdxMap(),
+        nativeFetchJson(qsUrl).catch(() => null)
+      ]);
+      const qsPool = (qsRes && qsRes.data && Array.isArray(qsRes.data.pool)) ? qsRes.data.pool : [];
+
+      const candMap = new Map();
+      // 1. Prioritize 2+ board stocks & multi-board limit-up stocks
+      for (const s of state.stocks) {
+        const ct = (s.zttj && s.zttj.ct) ? s.zttj.ct : s.lbc;
+        if (s.lbc >= 2 || ct >= 2 || s.cm20) {
+          candMap.set(s.code, {
+            code: s.code,
+            market: s.market,
+            name: s.name,
+            price: s.price,
+            pct: s.pct,
+            lbc: s.lbc || 1,
+            ct,
+            industry: s.industry || '其他',
+            prio: (s.lbc || 1) * 30 + ct * 15 + (s.cm20 ? 15 : 0)
+          });
+        }
+      }
+      // 2. Merge Eastmoney Strong Stock Pool (high multi-day gains)
+      for (const it of qsPool) {
+        const code = String(it.c || '');
+        const name = String(it.n || '');
+        if (!code || candMap.has(code)) continue;
+        const ct = (it.zttj && it.zttj.ct) ? it.zttj.ct : 0;
+        const pct = Number(it.zdp || 0);
+        if (ct >= 2 || it.nh === 1 || pct >= 9) {
+          candMap.set(code, {
+            code,
+            market: it.m === 1 ? 1 : 0,
+            name,
+            price: (it.p || 0) / 1000,
+            pct,
+            lbc: 0,
+            ct,
+            industry: String(it.hybk || '其他'),
+            prio: ct * 18 + (it.nh === 1 ? 12 : 0) + Math.max(0, pct)
+          });
+        }
+      }
+
+      // If market data was empty, fall back to all state.stocks
+      if (candMap.size < 8) {
+        for (const s of state.stocks.slice(0, 20)) {
+          if (!candMap.has(s.code)) {
+            candMap.set(s.code, {
+              code: s.code,
+              market: s.market,
+              name: s.name,
+              price: s.price,
+              pct: s.pct,
+              lbc: s.lbc || 1,
+              ct: s.lbc || 1,
+              industry: s.industry || '其他',
+              prio: 10
+            });
+          }
+        }
+      }
+
+      const candidates = Array.from(candMap.values())
+        .sort((a, b) => b.prio - a.prio)
+        .slice(0, 30);
+
+      const results = [];
+      const batchSize = 6;
+      for (let i = 0; i < candidates.length; i += batchSize) {
+        const batch = candidates.slice(i, i + batchSize);
+        const prog = document.getElementById('ydProgressTxt');
+        if (prog) prog.textContent = `正在测算异动偏离值 (${Math.min(i + batchSize, candidates.length)}/${candidates.length})...`;
+        const batchRes = await Promise.all(batch.map(async st => {
+          const qqSym = toQQSym(`${st.market}.${st.code}`);
+          const bars = await fetchDailyBars35(qqSym);
+          return calcYidongMetrics(st, bars, idxMap);
+        }));
+        for (const r of batchRes) {
+          if (r && r.level !== 'safe') results.push(r);
+        }
+      }
+
+      results.sort((a, b) => b.urgencyScore - a.urgencyScore);
+      yidongCache = { date: ymd, list: results, idxMap };
+      renderYidongTab('all');
+    } catch (e) {
+      if (box) box.innerHTML = `<div class="status-box"><div style="margin-bottom:8px">异动监控加载失败：${escapeHtml(e.message)}</div><button class="btn-block" onclick="openYidongPage()">重试</button></div>`;
+    }
+  }
+
+  function renderYidongCardHtml(r) {
+    const sid = `${r.market}.${r.code}`;
+    const pCls = r.pct >= 0 ? 'up' : 'down';
+    const sign = r.pct >= 0 ? '+' : '';
+    const cardCls = (r.level === 'triggered' || r.level === 'severe1') ? 'severe' : (r.level === 'severe2' ? 'soon' : 'normal');
+    const p = r.primary;
+    const progressPct = p ? Math.min(100, Math.max(4, ((p.triggeredToday ? p.devToday : p.devElapsed) / p.threshold) * 100)) : 0;
+    const fillCls = (r.level === 'triggered' || r.level === 'severe1') ? 'red' : (r.level === 'severe2' ? 'orange' : 'amber');
+    const curDev = p ? (p.triggeredToday ? p.devToday : p.devElapsed) : 0;
+    const needStr = p ? (p.triggeredToday ? '已触发' : (p.needPct <= 0 ? '平开即触' : `+${p.needPct.toFixed(2)}%`)) : '--';
+    const trigPriceStr = p ? (p.triggeredToday ? '已达线' : `¥${p.targetClose.toFixed(2)}`) : '--';
+    const winLabel = p ? `${p.windowDays}日偏离 (红线+${p.threshold}%)` : '偏离进度';
+
+    const extraChips = [];
+    if (r.lbc >= 2) extraChips.push(`${r.lbc}连板`);
+    if (r.w10) extraChips.push(`10日偏离 ${r.w10.devElapsed >= 0 ? '+' : ''}${r.w10.devElapsed.toFixed(1)}%`);
+    if (r.w30) extraChips.push(`30日偏离 ${r.w30.devElapsed >= 0 ? '+' : ''}${r.w30.devElapsed.toFixed(1)}%`);
+    if (r.w3) extraChips.push(`3日偏离 ${r.w3.devElapsed >= 0 ? '+' : ''}${r.w3.devElapsed.toFixed(1)}%`);
+
+    return `<div class="yd-card ${cardCls}" onclick="openStockPage('${sid}','${escapeAttr(r.code)}','${escapeAttr(r.name)}')">
+      <div class="rec-top">
+        <div class="rec-name-wrap">
+          <span class="rec-name">${escapeHtml(r.name)}</span>
+          <span class="rec-code">${r.code}</span>
+          <span class="pill gray" style="font-size:10px;padding:1px 5px">${r.rule.board}</span>
+        </div>
+        <span class="yd-badge ${r.badgeCls}">${r.badgeText}</span>
+      </div>
+      <div class="yd-bar-wrap">
+        <div class="yd-bar-head">
+          <span>${winLabel}</span>
+          <span style="font-weight:700;color:${curDev >= (p ? p.threshold : 100) ? '#DC2626' : '#334155'}">${curDev >= 0 ? '+' : ''}${curDev.toFixed(1)}% / +${p ? p.threshold : 100}%</span>
+        </div>
+        <div class="yd-bar-track"><div class="yd-bar-fill ${fillCls}" style="width:${progressPct.toFixed(1)}%"></div></div>
+      </div>
+      <div class="rec-metrics">
+        <div><div class="rm-k">最新价</div><div class="rm-v ${pCls}">¥${r.price ? r.price.toFixed(2) : '--'}</div></div>
+        <div><div class="rm-k">今日涨跌</div><div class="rm-v ${pCls}">${sign}${Number(r.pct || 0).toFixed(2)}%</div></div>
+        <div><div class="rm-k">明日触发需涨</div><div class="rm-v" style="color:#DC2626">${needStr}</div></div>
+        <div><div class="rm-k">明日触发价</div><div class="rm-v" style="color:#B91C1C">${trigPriceStr}</div></div>
+      </div>
+      <div class="rec-tags">
+        ${extraChips.map(t => `<span class="rec-tag">${escapeHtml(t)}</span>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  window.renderYidongTab = function(tab) {
+    ['all', 'severe', 'tom1', 'reg'].forEach(t => {
+      const el = document.getElementById('ydTab_' + t);
+      if (el) el.classList.toggle('active', t === tab);
+    });
+    const box = document.getElementById('ydListBox');
+    const badge = document.getElementById('ydCountBadge');
+    if (!box) return;
+
+    let list = yidongCache.list || [];
+    if (tab === 'severe') {
+      list = list.filter(r => r.level === 'triggered' || r.level === 'severe1' || r.level === 'severe2');
+    } else if (tab === 'tom1') {
+      list = list.filter(r => r.level === 'triggered' || r.level === 'severe1' || r.level === 'reg1');
+    } else if (tab === 'reg') {
+      list = list.filter(r => r.w3 && (r.w3.triggeredToday || r.w3.needPct <= r.rule.limitPct + 0.5));
+    }
+
+    if (badge) badge.textContent = `预警 ${list.length} 只`;
+    if (!list.length) {
+      box.innerHTML = `<div class="status-box">当前分类暂无临近异动红线的标的（可在上方输入框直接查询任意个股）</div>`;
+      return;
+    }
+
+    box.innerHTML = list.map(renderYidongCardHtml).join('') +
+      `<div class="disclaimer">⚠ 异动偏离值按沪深交易所规则（10日+100%、30日+200%严重异动；3日±20%/±30%常规异动）并对齐对应基准指数实时估算，实际触发以交易所盘后公告为准，仅供复盘风控参考。</div>`;
+  };
+
+  window.onYdSearchInput = function() {
+    clearTimeout(ydSearchTimer);
+    const input = document.getElementById('ydStockInput');
+    const dd = document.getElementById('ydDropdown');
+    if (!input || !dd) return;
+    const kw = input.value.trim();
+    if (!kw) { dd.classList.remove('open'); return; }
+    ydSearchTimer = setTimeout(async () => {
+      const seq = ++ydSearchSeq;
+      try {
+        const items = await fetchSearchSuggest(kw);
+        if (seq !== ydSearchSeq) return;
+        const aItems = items.filter(it => !it.isUS).slice(0, 6);
+        if (!aItems.length) { dd.classList.remove('open'); return; }
+        dd.innerHTML = aItems.map(it => `<div class="search-item" onclick="checkSingleStockYidong('${escapeAttr(it.secid)}','${escapeAttr(it.code)}','${escapeAttr(it.name)}')">
+          <div><span class="si-name">${escapeHtml(it.name)}</span> <span class="si-code">${escapeHtml(it.code)}</span></div>
+          <span class="si-mkt">查异动</span>
+        </div>`).join('');
+        dd.classList.add('open');
+      } catch (e) {}
+    }, 180);
+  };
+
+  window.checkSingleStockYidong = async function(secid, code, name) {
+    const dd = document.getElementById('ydDropdown');
+    const input = document.getElementById('ydStockInput');
+    const resBox = document.getElementById('ydSingleResult');
+    if (dd) dd.classList.remove('open');
+    if (input) input.value = `${name} (${code})`;
+    if (!resBox) return;
+    resBox.innerHTML = `<div class="status-box" style="padding:12px"><div class="spinner"></div><div>正在精确测算 ${escapeHtml(name)} 的异动偏离空间...</div></div>`;
+    try {
+      const qqSym = toQQSym(secid);
+      const [idxMap, bars, qTxt] = await Promise.all([
+        ensureYidongIdxMap(),
+        fetchDailyBars35(qqSym),
+        nativeFetchText(`https://qt.gtimg.cn/q=${encodeURIComponent(qqSym)}`).catch(() => '')
+      ]);
+      const qMap = parseTencentQuotes(qTxt);
+      const q = qMap[qqSym] || {};
+      const mkt = secid.startsWith('1.') ? 1 : 0;
+      const calc = calcYidongMetrics({
+        code,
+        market: mkt,
+        name,
+        price: q.price || 0,
+        pct: q.pct || 0,
+        lbc: 0
+      }, bars, idxMap);
+      if (!calc) {
+        resBox.innerHTML = `<div class="status-box" style="padding:12px">未获取到 ${escapeHtml(name)} 足够的历史K线数据</div>`;
+        return;
+      }
+      resBox.innerHTML = `<div style="margin-bottom:8px">
+        <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">
+          <span>🔍 个股异动精确测算结果</span>
+          <span style="color:#DC2626;cursor:pointer" onclick="document.getElementById('ydSingleResult').innerHTML='';document.getElementById('ydStockInput').value=''">清除</span>
+        </div>
+        ${renderYidongCardHtml(calc)}
+      </div>`;
+    } catch (e) {
+      resBox.innerHTML = `<div class="status-box" style="padding:12px">查询失败：${escapeHtml(e.message)}</div>`;
+    }
+  };
 
   // ===== Main Page Data Fetching =====
   async function loadMarketOverview() {
