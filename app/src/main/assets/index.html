@@ -6399,14 +6399,23 @@
       const res = await nativeFetchJson(`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${encodeURIComponent(qqSym)},day,,,36,qfq`);
       const node = res && res.data && res.data[qqSym];
       const arr = (node && (node.qfqday || node.day)) || [];
-      if (!Array.isArray(arr) || arr.length < 5) return null;
-      return arr.map(row => {
-        const p = Array.isArray(row) ? row : String(row).trim().split(/\s+/);
-        return { date: String(p[0]), c: Number(p[2]) };
-      }).filter(b => b.date && isFinite(b.c) && b.c > 0);
-    } catch (e) {
-      return null;
-    }
+      if (Array.isArray(arr) && arr.length >= 5) {
+        return arr.map(row => {
+          const p = Array.isArray(row) ? row : String(row).trim().split(/\s+/);
+          return { date: String(p[0]), c: Number(p[2]) };
+        }).filter(b => b.date && isFinite(b.c) && b.c > 0);
+      }
+    } catch (e) {}
+    try {
+      if (qqSym.startsWith('sh') || qqSym.startsWith('sz')) {
+        const sArr = await nativeFetchJson(`https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=${encodeURIComponent(qqSym)}&scale=240&ma=no&datalen=36`);
+        if (Array.isArray(sArr) && sArr.length >= 5) {
+          return sArr.map(r => ({ date: String(r.day || '').slice(0, 10), c: Number(r.close) }))
+            .filter(b => b.date && isFinite(b.c) && b.c > 0);
+        }
+      }
+    } catch (e) {}
+    return null;
   }
 
   function calcYidongMetrics(stock, bars, idxBarsMap) {
@@ -6656,7 +6665,7 @@
         const prog = document.getElementById('ydProgressTxt');
         if (prog) prog.textContent = `正在测算异动偏离值 (${Math.min(i + batchSize, candidates.length)}/${candidates.length})...`;
         const batchRes = await Promise.all(batch.map(async st => {
-          const qqSym = toQQSym(`${st.market}.${st.code}`);
+          const qqSym = secidToTencent(`${st.market}.${st.code}`);
           const bars = await fetchDailyBars35(qqSym);
           return calcYidongMetrics(st, bars, idxMap);
         }));
@@ -6755,17 +6764,28 @@
     if (!input || !dd) return;
     const kw = input.value.trim();
     if (!kw) { dd.classList.remove('open'); return; }
+    dd.classList.add('open');
+    dd.innerHTML = `<div class="sd-head"><span>匹配A股</span><span>搜索中...</span></div>`;
     ydSearchTimer = setTimeout(async () => {
       const seq = ++ydSearchSeq;
       try {
-        const items = await fetchSearchSuggest(kw);
+        const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(kw)}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=6`;
+        const res = await nativeFetchJson(url);
         if (seq !== ydSearchSeq) return;
-        const aItems = items.filter(it => !it.isUS).slice(0, 6);
-        if (!aItems.length) { dd.classList.remove('open'); return; }
-        dd.innerHTML = aItems.map(it => `<div class="search-item" onclick="checkSingleStockYidong('${escapeAttr(it.secid)}','${escapeAttr(it.code)}','${escapeAttr(it.name)}')">
-          <div><span class="si-name">${escapeHtml(it.name)}</span> <span class="si-code">${escapeHtml(it.code)}</span></div>
-          <span class="si-mkt">查异动</span>
-        </div>`).join('');
+        const rows = (res && res.QuotationCodeTable && Array.isArray(res.QuotationCodeTable.Data))
+          ? res.QuotationCodeTable.Data.filter(x => x.Classify === 'AStock') : [];
+        if (!rows.length) {
+          dd.innerHTML = `<div style="padding:12px;text-align:center;color:#848D9E;font-size:12px">未找到相关A股</div>`;
+          return;
+        }
+        dd.innerHTML = rows.map(r => {
+          const code = String(r.Code || ''), name = String(r.Name || '');
+          const secid = String(r.QuoteID || guessSecid(code));
+          return `<div class="sd-item" onclick="checkSingleStockYidong('${escapeAttr(secid)}','${escapeAttr(code)}','${escapeAttr(name)}')">
+            <div class="sd-left"><span class="sd-name">${escapeHtml(name)}</span><span class="sd-code">${escapeHtml(code)}</span></div>
+            <span class="mkt-tag">查异动</span>
+          </div>`;
+        }).join('');
         dd.classList.add('open');
       } catch (e) {}
     }, 180);
@@ -6780,7 +6800,7 @@
     if (!resBox) return;
     resBox.innerHTML = `<div class="status-box" style="padding:12px"><div class="spinner"></div><div>正在精确测算 ${escapeHtml(name)} 的异动偏离空间...</div></div>`;
     try {
-      const qqSym = toQQSym(secid);
+      const qqSym = secidToTencent(secid);
       const [idxMap, bars, qTxt] = await Promise.all([
         ensureYidongIdxMap(),
         fetchDailyBars35(qqSym),
